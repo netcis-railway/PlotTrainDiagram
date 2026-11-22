@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, ref } from 'vue'
 import { auth } from './api/auth'
 import LoginView from './views/LoginView.vue'
+import GpsWorkspace from './views/GpsWorkspace.vue'
 import WorkspaceView from './views/WorkspaceView.vue'
 import CatalogEntityIcon from './components/CatalogEntityIcon.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
@@ -30,7 +31,12 @@ onUnmounted(() => { window.removeEventListener('hashchange', routeChanged); wind
 const busy = ref(false)
 const error = ref('')
 const collapsed = ref(false)
-const view = ref<'catalog' | 'import' | 'run-import'>('catalog')
+const view = ref<'catalog' | 'import' | 'run-import' | 'gps'>('catalog')
+const previousWorkspace = ref<Exclude<typeof view.value, 'gps'>>('catalog')
+function openGps() {
+  if (view.value !== 'gps') previousWorkspace.value = view.value
+  view.value = 'gps'
+}
 function showImportedRun(id: string) { view.value = 'catalog'; window.location.hash = editorHash('workspace', { kind: 'run', id }) }
 async function login(name: string) {
   busy.value = true; error.value = ''
@@ -46,7 +52,7 @@ async function logout() {
 <template>
   <LoginView v-if="!session" :busy="busy" :error="error" @login="login" />
   <div v-else-if="route?.mode === 'timetable'" class="standalone-editor">
-    <header class="app-header"><strong>REDAIMS · 时刻表独立编辑</strong><div class="header-right"><ThemeToggle /><span class="user-name">{{ session.displayName }}</span><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div></header>
+    <header class="app-header"><strong>REDAIMS · 时刻表独立编辑</strong><div class="header-right"><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div></header>
     <TimetableWindowView :target="route" />
   </div>
   <div v-else class="app-shell" :class="{ collapsed }">
@@ -57,15 +63,26 @@ async function logout() {
         <button :class="{ active: view === 'import' }" :aria-current="view === 'import' ? 'page' : undefined" title="基本图导入 / 预览" @click="view = 'import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="base" /></span><span v-if="!collapsed">基本图导入 / 预览</span></button>
         <button :class="{ active: view === 'run-import' }" :aria-current="view === 'run-import' ? 'page' : undefined" title="run 导入 / 预检" @click="view = 'run-import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="run" /></span><span v-if="!collapsed">run 导入 / 预检</span></button>
         <button title="创建实验" @click="createExperiment"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="experiment" /></span><span v-if="!collapsed">创建实验</span></button>
+        <button :class="{ active: view === 'gps' }" :aria-current="view === 'gps' ? 'page' : undefined" title="GPS Data" @click="openGps"><span class="nav-icon" aria-hidden="true">⌖</span><span v-if="!collapsed">GPS Data</span></button>
       </nav>
       <div v-if="!collapsed" class="sidebar-footer">RAILWAY RESEARCH<br />工作区 · V0.1</div>
     </aside>
     <div class="app-body">
       <header class="app-header">
-        <div class="header-left"><button class="header-button" :aria-expanded="!collapsed" :aria-label="collapsed ? '展开导航' : '折叠导航'" @click="collapsed = !collapsed">☰</button><span class="breadcrumb">工作区 / {{ view === 'catalog' ? '分类管理' : view === 'import' ? '基本图导入 / 预览' : 'run 导入 / 预检' }}</span></div>
-        <div class="header-right"><ThemeToggle /><span class="user-name">{{ session.displayName }}</span><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div>
+        <div class="header-left"><button class="header-button" :aria-expanded="!collapsed" :aria-label="collapsed ? '展开导航' : '折叠导航'" @click="collapsed = !collapsed">☰</button><span class="breadcrumb">工作区 / {{ view === 'gps' ? 'GPS Data' : view === 'catalog' ? '分类管理' : view === 'import' ? '基本图导入 / 预览' : 'run 导入 / 预检' }}</span></div>
+        <div class="header-right"><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div>
       </header>
-      <div class="app-content"><p v-if="error" role="alert" class="error">{{ error }}</p><WorkspaceView ref="workspace" :view="view" :editor-target="route?.mode === 'workspace' ? route : undefined" @open-import="view = 'import'" @open-run-import="view = 'run-import'" @show-catalog="showImportedRun" /></div>
+      <div class="app-content">
+        <p v-if="error" role="alert" class="error">{{ error }}</p>
+        <GpsWorkspace v-if="view === 'gps'" :display-name="session.displayName" />
+        <div v-show="view !== 'gps'" class="dispatch-workspace">
+          <WorkspaceView ref="workspace" :view="view === 'gps' ? previousWorkspace : view" :editor-target="route?.mode === 'workspace' ? route : undefined" @open-import="view = 'import'" @open-run-import="view = 'run-import'" @show-catalog="showImportedRun" />
+        </div>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.dispatch-workspace { display: flex; flex: 1; flex-direction: column; min-height: 0 }
+</style>

@@ -12,6 +12,9 @@ class Settings(BaseModel):
     source_files: Path | None = None
     staging: Path | None = None
     logs: Path | None = None
+    gps_data: Path | None = None
+    gps_tiles: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    gps_attribution: str = "© OpenStreetMap contributors"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
 
@@ -26,4 +29,14 @@ def load_settings(path: Path | None = None) -> Settings:
     for key in ("source_files", "staging", "logs"):
         value = Path(raw.get("storage", {}).get(key, f"data/{key}"))
         paths[key] = value if value.is_absolute() else path.parent / value
-    return Settings(database=database, **paths, **raw.get("server", {}))
+    storage = raw.get("storage", {})
+    gps = raw.get("gps", {})
+    gps_data = Path(storage.get("gps_data", "data/GPSdata"))
+    return Settings(
+        database=database,
+        gps_data=gps_data if gps_data.is_absolute() else path.parent / gps_data,
+        gps_tiles=gps.get("tiles", Settings.model_fields["gps_tiles"].default),
+        gps_attribution=gps.get("attribution", Settings.model_fields["gps_attribution"].default),
+        **paths,
+        **raw.get("server", {}),
+    )

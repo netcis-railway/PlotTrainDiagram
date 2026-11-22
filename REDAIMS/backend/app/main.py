@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.v1.diagram_views import router as diagram_view_router
 from app.api.v1.experiments import router as experiment_router
+from app.api.v1.gps import router as gps_router
 from app.api.v1.run_analysis import router as run_analysis_router
 from app.api.v1.run_metadata import router as run_metadata_router
 from app.api.v1.solver_logs import router as solver_log_router
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(run_analysis_router(database))
     application.include_router(run_metadata_router(database))
     application.include_router(experiment_router(database, importer))
+    application.include_router(gps_router(settings))
     return application
 
 

@@ -4,6 +4,152 @@ Rescheduling Experiment Data Analysis and Information Management System for Rail
 
 面向铁路运行方案研究，管理 Excel 基本图与调度结果，逐步提供运行图绘制、人工编辑、统计对比和历史归档。总体规则见 [总体计划](planAI/Plan_WholeSystem.md)。
 
+
+
+
+## 目录
+- [启动后端（项目根目录，PowerShell）](#启动后端项目根目录powershell)
+- [启动前端（另一个终端）](#启动前端另一个终
+端)
+- [安装Node.js](#安装nodejs)
+- [在Linux安装](#在linux安装)
+- [Linux下启动前端](#linux下启动前端)
+- [Windows下启动前端](#windows下启动前端)
+- [配置文件（可手工编辑）](#配置文件可手工编辑)
+- [时刻表导入配置：](#时刻表导入配置)
+
+## 安装 install 和项目所需依赖包
+
+通常只需执行一次install，只有换了 Python 环境、重建虚拟环境，或项目新增或更新了依赖时，才需要再运行安装命令。
+把 REDAIMS 和它依赖的 Python 软件包装到当前 Python 环境里。包括pyproject.toml，安装 FastAPI、Uvicorn、DuckDB 等运行依赖）
+
+```powershell
+cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS
+python -m pip install -e ".[dev]"
+```
+命令行参数说明
+
+- 参数 `.` 表示当前项目目录。`pip` 会读取这个目录里的 pyproject.toml，并安装指定的运行依赖。
+
+- 参数 `[dev]` 表示额外安装开发工具，例如 pytest（测试）和 ruff（代码检查）。
+
+- 参数 `e` 是可编辑安装。像这次修改 GPS CSV 解析代码，保存后 --reload 会自动重载后端，无需重新安装。只有换了 Python 环境、重建虚拟环境，或项目新增或更新了依赖时，才需要再运行安装命令。
+
+## 启动后端和前端
+
+两个 tmux 会话分别运行后端和前端。后端监听服务器本机的 8000，前端监听 10973 并把 /api/ 请求转发给后端。外部电脑只需要访问前端端口。
+
+以下假设你的项目在 /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS。如果实际路径不同，把命令中的路径换成包含 backend、`frontend` 和 .venv 的目录。
+
+### 启动后端（项目根目录，PowerShell Linux 相同）
+
+```powershell
+cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS
+python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
+```
+
+依赖已安装时可跳过pip。接口文档 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)，健康检查 [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)。请在项目根目录运行后端，避免从frontend执行导致找不到app。
+
+config.yaml配置数据库、受管源文件、暂存和日志目录；相对路径相对于配置文件目录。默认数据库data/rail_data.duckdb。启动时创建缺少的表，不清空现有分类或自动导入样例。单机单进程使用，不支持多个服务进程同时写同一数据库。
+
+### 启动前端（需使用另一个终端）
+
+必须在frontend目录下启动才能工作
+
+#### 安装Node.js和npm
+
+第一运行前端时，需要先安装Node.js 22, 安装 Node.js 22 就会同时得到 npm
+
+(1) 在Linux安装: 需要 sudo，运行一下命令安装
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+装完确认：
+
+```bash
+node --version
+npm --version
+```
+#### Linux下启动前端
+
+```bash
+cd REDAIMS/frontend
+# 已有依赖时跳过install；
+npm install
+# [http://127.0.0.1:5173](http://127.0.0.1:5173),除非vite.config.ts里配置了port和strictPort
+npm run dev -- --configLoader runner
+# 命令行明确指定端口和严格端口，避免与其他服务冲突
+npm run dev -- --port 10973 --strictPort --configLoader runner
+```
+
+### Windows下启动前端
+
+```powershell
+cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS\frontend
+& "C:\Program Files\nodejs\npm.cmd" install
+& "C:\Program Files\nodejs\npm.cmd" run dev -- --configLoader runner
+```
+
+已有依赖时跳过install；锁文件复现可使用npm ci。打开终端显示地址，默认 [http://127.0.0.1:5173](http://127.0.0.1:5173)。开发代理将/api转发到127.0.0.1:8000；后端更换端口需同步vite.config.ts。
+
+命令行参数说明
+
+（1）`--port 10973 --strictPort` 在 [vite.config.ts](REDAIMS\frontend\vite.config.ts)里已配置，可省略；
+
+
+（2）`--configLoader runner` 对 Vite 6.4.5 无意义，可去掉。
+
+首次打开显示登录页，无需密码，点击登录进入。同页签刷新保留会话；退出返回登录页并清除会话，不删除后端数据。主题保存在本机浏览器。
+
+### 在Aliyun等云平台部署
+需要通过设置安全组等，设置允许公网访问前端端口（10973），并在浏览器中访问公网IP:10973。后端不需要公网访问，前端会转发/api请求到后端。
+
+## 配置文件（可手工编辑）
+
+### 时刻表导入配置：
+
+已将 run 导入表单的默认运行基准日改为  **2025 年 4 月 8 日** 。以后可在 import-defaults.json 中设置：
+
+```
+{
+  "runDateBase": "2025-04-08"
+}
+```
+
+日期使用 `YYYY-MM-DD` 格式。修改后，开发模式重启前端并刷新页面；正式部署需重新构建前端。
+
+
+## 新模型导入与分类管理流程
+
+1. 选定实际存储类别，进入基本图导入；不再要求批次，也不另选绑定层级。
+2. 选择四表 Excel、核对日期并预检；京沪样例的运行基准日为 2025-05-25。
+3. 本级已有物理图时核对覆盖对象和影响并单独确认；本级没有图时按正常保存流程提交，自动物理绑定。
+4. 基本图只在实际存储类别下作为第一项显示；子类不显示继承/回溯树项，但仍使用最近祖先图。基本图独立计数，普通 run 列表不混入基本图。
+5. 基本图页显示实际存储类别/路径、当前查看类别、来源、日期、数量和受管源文件信息；“编辑所属类别”打开类别树，选择目标后先预览两侧影响再确认。
+
+目标操作细节见 [导入指南](docs/base_import_guide.md)，存储设计见 [schema_design.md](docs/schema_design.md)，实际接口及旧接口边界见 [api_contract.md](docs/api_contract.md)。实际运行接口仍以 [openapi.json](docs/openapi.json) 为准。
+
+源文件路径为受管副本路径，浏览器不提供上传前原电脑的完整路径。新业务中的物理存储指类别归属，磁盘仍可使用稳定 UUID 路径；移动类别不要求复制外部 Excel。
+
+
+## GPS Data （2026-11-21）
+
+在侧边导航选择 **GPS Data**，默认进入 `localuser`，也可新建并切换 GPS 用户。目录按 `data/GPSdata/<用户名>/<线路名>/<test 名>/` 保存。当前原始文件的相对路径显示在 test 详情中。手工修改文件后，点击「重新读取原始文件」验证并更新分析。旧图表可作为历史结果查看。
+
+导入时可自动检测格式，或手动指定 P-Gear（CSV）或 GPX。P-Gear 首行是文件参数，第二行是表头。GPX 使用带时间的轨迹点，读取经纬度及可用海拔，没有源速度时根据相邻点估算。分析页面支持地图与指标时序联动回放，导出的 PNG 可在同一 test 下预览和下载。数据散度分析首版预留。
+
+可在 `config.yaml` 的 `storage.gps_data` 调整数据根目录。地图默认使用 OpenStreetMap 瓦片。可在 `gps.tiles` 配置含 `{z}`、`{x}`、`{y}` 的瓦片 URL，并在 `gps.attribution` 配置署名。瓦片需支持浏览器跨域读取以便导出 PNG。无法连接底图时仍可查看轨迹。
+
+GPS 用户是同一 REDAIMS 安装内可切换的本地数据分类。旧版数据会在原浏览器和原登录显示名首次打开 `localuser` 时迁移到命名目录。
+
+在指标时序图上可以按游标处分段、删除或恢复片段，并导出保留片段的 CSV。也可把当前片段保存至 test 下的 `sections/<section 名称>/`。section 按开始时间排列，可从分类树打开并重命名或下载。地图可开启「跟随当前位置」，轨迹点离开中央范围后自动居中。
+
+导入会保留上传文件的服务器副本 `source.csv` 或 `source.gpx`，并另存工作数据 `data.json`。删除片段后可撤销草稿，或点「保存修改」选择只覆盖工作数据、同时覆盖原始副本。覆盖原始副本会按原格式重新生成，仅保留已识别的轨迹字段。本机上传前的文件仍可在原位置找到。只覆盖工作数据时，从原始文件重新读取会重建工作数据。
+
+
 ## 最新架构调整：基本图独立管理（2026-10-25）
 
 基本图从 run 中剥离，使用独立 baseTT_no，四表格式不变。直接存储在所选类别下并自动物理绑定；子类别没有自己的基本图时，向上使用最近祖先图，称为回溯绑定，不存副本。研究员到批次六级均纳入存储类别，普通 run 仍是批次下的运行结果。
@@ -42,88 +188,6 @@ NODE_INFO的DB_TRACKS/UB_TRACKS支持 `[10,11,12]`（无正线）或 `[5,6,7]/6`
 编辑器可调整运行基准日，点击“保存”后先校验并确认日期变化，更新全部实际到发日期及列车基准日，保留跨日偏移。基本图和run均可导出xlsx，默认基本图四表、run仅TTT，也可自行勾选表单。
 
 导出选择覆盖或另存：覆盖时重新选中磁盘源Excel，仅替换所选同名表单，保留其他表单；另存时指定新文件及位置。浏览器不支持直接写回时下载合并结果，由用户手动替换。导出使用已保存的完整数据，受页面筛选隐藏的数据仍包含在内。操作见 [导入与编辑指南](docs/base_import_guide.md)。更新代码后重启后端并刷新前端。
-
-## 启动后端（项目根目录，PowerShell）
-
-```powershell
-cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS
-python -m pip install -e ".[dev]"
-python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
-```
-
-依赖已安装时可跳过pip。接口文档 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)，健康检查 [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)。请在项目根目录运行后端，避免从frontend执行导致找不到app。
-
-config.yaml配置数据库、受管源文件、暂存和日志目录；相对路径相对于配置文件目录。默认数据库data/rail_data.duckdb。启动时创建缺少的表，不清空现有分类或自动导入样例。单机单进程使用，不支持多个服务进程同时写同一数据库。
-
-## 启动前端（另一个终端）
-
-必须在frontend目录下启动才能工作
-
-## 安装Node.js
-
-第一运行前端时，需要先安装Node.js 22
-
-### 在Linux安装
-
-需要 sudo，运行一下命令安装
-
-```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-```
-
-装完确认：
-
-```bash
-node --version
-npm --version
-```
-
-### Windows下启动前端
-
-```powershell
-cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS\frontend
-& "C:\Program Files\nodejs\npm.cmd" install
-& "C:\Program Files\nodejs\npm.cmd" run dev -- --configLoader runner
-```
-
-已有依赖时跳过install；锁文件复现可使用npm ci。打开终端显示地址，默认 [http://127.0.0.1:5173](http://127.0.0.1:5173)。开发代理将/api转发到127.0.0.1:8000；后端更换端口需同步vite.config.ts。
-
-命令行参数说明
-
-（1）`--port 10973 --strictPort` 在 vite.config.ts 里已配置，可省略；
-
-（2）`--configLoader runner` 对 Vite 6.4.5 无意义，可去掉。
-
-首次打开显示登录页，无需密码，点击登录进入。同页签刷新保留会话；退出返回登录页并清除会话，不删除后端数据。主题保存在本机浏览器。
-
-
-### 配置文件（可手工编辑）
-
-#### 时刻表导入配置：
-
-已将 run 导入表单的默认运行基准日改为  **2025 年 4 月 8 日** 。以后可在 import-defaults.json 中设置：
-
-```
-{
-  "runDateBase": "2025-04-08"
-}
-```
-
-日期使用 `YYYY-MM-DD` 格式。修改后，开发模式重启前端并刷新页面；正式部署需重新构建前端。
-
-
-## 新模型导入与分类管理流程
-
-1. 选定实际存储类别，进入基本图导入；不再要求批次，也不另选绑定层级。
-2. 选择四表 Excel、核对日期并预检；京沪样例的运行基准日为 2025-05-25。
-3. 本级已有物理图时核对覆盖对象和影响并单独确认；本级没有图时按正常保存流程提交，自动物理绑定。
-4. 基本图只在实际存储类别下作为第一项显示；子类不显示继承/回溯树项，但仍使用最近祖先图。基本图独立计数，普通 run 列表不混入基本图。
-5. 基本图页显示实际存储类别/路径、当前查看类别、来源、日期、数量和受管源文件信息；“编辑所属类别”打开类别树，选择目标后先预览两侧影响再确认。
-
-目标操作细节见 [导入指南](docs/base_import_guide.md)，存储设计见 [schema_design.md](docs/schema_design.md)，实际接口及旧接口边界见 [api_contract.md](docs/api_contract.md)。实际运行接口仍以 [openapi.json](docs/openapi.json) 为准。
-
-源文件路径为受管副本路径，浏览器不提供上传前原电脑的完整路径。新业务中的物理存储指类别归属，磁盘仍可使用稳定 UUID 路径；移动类别不要求复制外部 Excel。
 
 ## 验证
 
