@@ -7,6 +7,15 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[3]
 
 
+class GpsBasemap(BaseModel):
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
+    label: str = Field(min_length=1)
+    tiles: str
+    attribution: str = Field(min_length=1)
+    labels: str = ""
+    max_zoom: int = Field(default=19, ge=0, le=19)
+
+
 class Settings(BaseModel):
     ui_language: Literal["auto", "zh-CN", "en"] = "auto"
     solver_log_config: Path = ROOT / "solver_logs.json"
@@ -17,6 +26,8 @@ class Settings(BaseModel):
     gps_data: Path | None = None
     gps_tiles: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     gps_attribution: str = "© OpenStreetMap contributors"
+    gps_basemaps: list[GpsBasemap] = Field(default_factory=list)
+    gps_default_basemap: str = "default"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
 
@@ -40,6 +51,8 @@ def load_settings(path: Path | None = None) -> Settings:
         gps_data=gps_data if gps_data.is_absolute() else path.parent / gps_data,
         gps_tiles=gps.get("tiles", Settings.model_fields["gps_tiles"].default),
         gps_attribution=gps.get("attribution", Settings.model_fields["gps_attribution"].default),
+        gps_basemaps=gps.get("basemaps", []),
+        gps_default_basemap=gps.get("default_basemap", "default"),
         **paths,
         **raw.get("server", {}),
     )

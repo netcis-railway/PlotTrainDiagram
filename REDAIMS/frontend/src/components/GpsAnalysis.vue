@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { basemap, basemaps, selectBasemap } from "../stores/gpsBasemap"
 import { language, translate } from '../stores/language'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { channels, type GpsData, type SampleRange } from '../api/gps'
 import { drawMap, drawSeries, fitTrack, followPosition, marker, plotLeft, plotRight, plotRow, projectTrack, screen, timeWindow, zoomTimeWindow } from '../gpsPlots'
 
-const props = defineProps<{ data: GpsData; tiles: string; attribution: string; saving: boolean; readOnly?: boolean }>()
+const props = defineProps<{ data: GpsData; saving: boolean; readOnly?: boolean }>()
 const emit = defineEmits<{
   save: [kind: 'map' | 'series', image: Blob, settings: object]
   exportData: [ranges: SampleRange[]]
@@ -76,7 +77,8 @@ function render() {
   if (mapDirty) {
     mapDirty = false
     drawMap(mapBackground, props.data.points, track.value, position.value,
-      props.tiles, props.attribution, invalidateMap, tiles)
+      basemap.value.tiles, basemap.value.attribution, invalidateMap, tiles,
+      basemap.value.labels, basemap.value.max_zoom)
   }
   const map = mapCanvas.value?.getContext('2d')
   if (map) {
@@ -125,7 +127,7 @@ function schedule() {
 }
 
 function invalidateMap() { mapDirty = true; schedule() }
-watch([position, () => props.tiles, () => props.attribution], invalidateMap, { flush: 'post' })
+watch([position, basemap], invalidateMap, { flush: 'post' })
 watch([active, range], () => { seriesDirty = true; schedule() }, { flush: 'post' })
 watch(timeUnit, () => { seriesDirty = true; schedule() })
 watch(language, () => { seriesDirty = true; invalidateMap() })
@@ -302,7 +304,7 @@ function exportPlot(kind: 'map' | 'series') {
   const canvas = kind === 'map' ? mapCanvas.value : seriesCanvas.value
   const settings = {
     time: time.value, range: range.value, channels: active.value.map(channel => channel.key),
-    ...(kind === 'map' ? { position: position.value } : {}),
+    ...(kind === 'map' ? { position: position.value, basemap: basemap.value.id } : {}),
   }
   try {
     canvas?.toBlob(image => {
@@ -330,6 +332,11 @@ function display(value: number | null, digits = 2) {
     </div>
     <section>
       <div class="plot-header"><h3>{{ translate('地图轨迹') }}</h3>
+        <label class="basemap-control">{{ translate('底图') }}
+          <select :value="basemap.id" @change="selectBasemap(($event.target as HTMLSelectElement).value)">
+            <option v-for="map in basemaps" :key="map.id" :value="map.id">{{ translate(map.label) }}</option>
+          </select>
+        </label>
         <button type="button" :aria-label="translate('放大地图')" @click="zoomMap(1)">＋</button>
         <button type="button" :aria-label="translate('缩小地图')" @click="zoomMap(-1)">−</button>
         <button type="button" @click="position = fitTrack(track, width, mapHeight)">{{ translate('全程') }}</button>
@@ -394,7 +401,7 @@ function display(value: number | null, digits = 2) {
 .playback input { flex: 1; min-width: 9rem }
 .playback label, .channels label { display: flex; align-items: center }
 .channels input { width: auto; margin: 0 }
-.follow { display: flex; align-items: center }
+.follow, .basemap-control { display: flex; align-items: center }
 .follow input { width: auto }
 .segment-list, .segment-tools { margin-top: .55rem }
 .segment-list button[aria-pressed="true"] { outline: 2px solid var(--selected) }

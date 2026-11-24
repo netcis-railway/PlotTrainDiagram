@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { configureBasemaps } from "../stores/gpsBasemap"
+import type { Basemap } from "../api/gps"
 import { translate } from '../stores/language'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import GpsAnalysis from '../components/GpsAnalysis.vue'
@@ -32,8 +34,6 @@ const detail = shallowRef<TestDetail>()
 const openSection = shallowRef<{ section: GpsSection; data: GpsData }>()
 const pendingEdits = shallowRef<SampleRange[]>()
 const editConfirmation = ref<HTMLDialogElement>()
-const tiles = ref('')
-const attribution = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -105,11 +105,11 @@ async function run(action: () => Promise<unknown>) {
 
 async function fetchTree(name: string) {
   const tree = await gpsClient(props.displayName, () => name)
-    .json<{ lines: Line[]; tiles: string; attribution: string }>('')
+    .json<{ lines: Line[]; tiles: string; attribution: string; basemaps?: Basemap[]; default_basemap?: string }>('')
   tree.lines.sort((a, b) => a.name.localeCompare(b.name))
   for (const item of tree.lines) item.tests.sort((a, b) => a.name.localeCompare(b.name))
-  tiles.value = tree.tiles
-  attribution.value = tree.attribution
+  configureBasemaps({ tiles: tree.tiles, attribution: tree.attribution },
+    tree.basemaps ?? [], tree.default_basemap ?? 'default')
   return tree.lines
 }
 
@@ -406,8 +406,8 @@ function showChart(chart: Chart, download = false) {
             <button type="button" :disabled="busy" @click="renameSection">{{ translate('重命名 section') }}</button>
             <button type="button" :disabled="busy" @click="downloadSection">{{ translate('下载 section CSV') }}</button>
           </header>
-          <GpsAnalysis :key="openSection.section.id" :data="openSection.data" :tiles="tiles"
-            :attribution="attribution" :saving="busy" read-only />
+          <GpsAnalysis :key="openSection.section.id" :data="openSection.data"
+            :saving="busy" read-only />
         </section>
         <div v-show="!openSection">
         <header class="page-heading"><h2>{{ detail.test.name }}</h2>
@@ -435,7 +435,7 @@ function showChart(chart: Chart, download = false) {
             <span>{{ translate('估算距离') }} {{ (detail.data.summary.distance / 1000).toFixed(3) }} km</span>
             <span v-if="detail.data.summary.start">{{ detail.data.summary.start }} ～ {{ detail.data.summary.end }}</span>
           </div>
-          <GpsAnalysis :key="detail.test.version" :data="detail.data" :tiles="tiles" :attribution="attribution"
+          <GpsAnalysis :key="detail.test.version" :data="detail.data"
             :saving="busy || !!pendingEdits" @save="save" @export-data="exportData" @save-section="saveSection"
             @save-edits="confirmEdits" />
           <dialog v-if="pendingEdits" ref="editConfirmation" class="edit-confirmation"

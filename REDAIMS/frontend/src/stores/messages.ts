@@ -318,4 +318,7 @@ export const english = new Map<string, string>([
   ["注册邮箱", "Register email"],
   ["账户功能预留。", "Account settings are planned."],
   ["关闭", "Close"],
+  ["底图", "Basemap"],
+  ["仅轨迹", "Track only"],
+  ["服务器底图", "Server basemap"],
 ])

@@ -21,6 +21,9 @@ export interface Summary {
 export interface GpsData { points: Point[]; summary: Summary; file_parameters?: string }
 export interface Named { id: string; name: string }
 export interface Line extends Named { tests: (Named & { sections?: GpsSection[] })[] }
+export interface Basemap {
+  id: string; label: string; tiles: string; attribution: string; labels?: string; max_zoom?: number
+}
 export interface Chart { id: string; version: string; kind: 'map' | 'series'; created: string }
 export type SampleRange = [number, number]
 export interface GpsSection extends Named { version: string; ranges: SampleRange[]; created: string; start_time: number | null }

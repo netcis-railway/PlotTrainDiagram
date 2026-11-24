@@ -293,6 +293,8 @@ def router(settings: Settings):
             return {
                 "lines": lines, "tiles": settings.gps_tiles,
                 "attribution": settings.gps_attribution,
+                "basemaps": settings.gps_basemaps,
+                "default_basemap": settings.gps_default_basemap,
             }
 
     @api.post("/lines", status_code=201)

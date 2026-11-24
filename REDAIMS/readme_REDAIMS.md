@@ -274,7 +274,23 @@ ui:
 
 导入时可自动检测格式，或手动指定 P-Gear（CSV）或 GPX。P-Gear 首行是文件参数，第二行是表头。GPX 使用带时间的轨迹点，读取经纬度及可用海拔，没有源速度时根据相邻点估算。分析页面支持地图与指标时序联动回放，导出的 PNG 可在同一 test 下预览和下载。数据散度分析首版预留。
 
-可在 `config.yaml` 的 `storage.gps_data` 调整数据根目录。地图默认使用 OpenStreetMap 瓦片。可在 `gps.tiles` 配置含 `{z}`、`{x}`、`{y}` 的瓦片 URL，并在 `gps.attribution` 配置署名。瓦片需支持浏览器跨域读取以便导出 PNG。无法连接底图时仍可查看轨迹。
+可在 `config.yaml` 的 `storage.gps_data` 调整数据根目录。GPS 图表的「底图」下拉框可切换 OpenStreetMap、自定义底图和「仅轨迹」，选择保存在当前浏览器。现有 `gps.tiles` 和 `gps.attribution` 继续生效。配置 `gps.tiles: ""` 可从列表移除旧底图。
+
+底图支持与 GPS 坐标兼容的 Web Mercator XYZ 栅格瓦片，URL 中的 `{z}`、`{x}`、`{y}` 分别代表缩放级、列号和行号。底图和可选注记图层都由浏览器获取，须提供 HTTPS 和跨域访问支持。轨迹坐标仍采用 WGS84。
+
+中国大陆部署可在天地图开放平台申请浏览器使用的地图 Key，根据平台要求配置允许的域名，并将下例中两处 `YOUR_WEB_KEY` 替换为实际值。浏览器能看到瓦片 URL 中的 Key。修改后重启后端，再刷新 GPS Data。若浏览器以前已选择其他底图，在下拉框中选「天地图」即可。
+
+```yaml
+gps:
+  default_basemap: tianditu
+  basemaps:
+    - id: tianditu
+      label: "天地图 / Tianditu"
+      tiles: "https://t0.tianditu.gov.cn/DataServer?T=vec_w&x={x}&y={y}&l={z}&tk=YOUR_WEB_KEY"
+      labels: "https://t0.tianditu.gov.cn/DataServer?T=cva_w&x={x}&y={y}&l={z}&tk=YOUR_WEB_KEY"
+      max_zoom: 18
+      attribution: "© 天地图 / Tianditu"
+```
 
 GPS 用户是同一 REDAIMS 安装内可切换的本地数据分类。旧版数据会在原浏览器和原登录显示名首次打开 `localuser` 时迁移到命名目录。
 

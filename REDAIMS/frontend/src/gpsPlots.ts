@@ -65,36 +65,41 @@ export function drawMap(
   canvas: HTMLCanvasElement, points: Point[], track: Track, position: MapPosition,
   template: string, attribution: string, redraw: () => void,
   tiles: Map<string, HTMLImageElement>,
+  labels = '', maxZoom = 19,
 ) {
   const context = canvas.getContext('2d')
   if (!context) return
   const { width, height } = canvas
   context.fillStyle = '#263845'
   context.fillRect(0, 0, width, height)
-  const count = 2 ** position.zoom
-  const left = position.x * count - width / (2 * tileSize)
-  const top = position.y * count - height / (2 * tileSize)
+  const zoom = Math.min(position.zoom, maxZoom)
+  const pixels = tileSize * 2 ** (position.zoom - zoom)
+  const count = 2 ** zoom
+  const left = position.x * count - width / (2 * pixels)
+  const top = position.y * count - height / (2 * pixels)
   let loaded = 0
-  for (let x = Math.floor(left); template && x < left + width / tileSize; x++) {
-    for (let y = Math.max(0, Math.floor(top)); y < Math.min(count, top + height / tileSize); y++) {
-      const url = template.replaceAll('{z}', String(position.zoom))
-        .replaceAll('{x}', String((x % count + count) % count)).replaceAll('{y}', String(y))
-      let image = tiles.get(url)
-      if (!image) {
-        if (tiles.size >= 160) {
-          const oldest = tiles.keys().next().value
-          if (oldest) tiles.delete(oldest)
+  for (const layer of template ? [template, labels].filter(Boolean) : []) {
+    for (let x = Math.floor(left); x < left + width / pixels; x++) {
+      for (let y = Math.max(0, Math.floor(top)); y < Math.min(count, top + height / pixels); y++) {
+        const url = layer.replaceAll('{z}', String(zoom))
+          .replaceAll('{x}', String((x % count + count) % count)).replaceAll('{y}', String(y))
+        let image = tiles.get(url)
+        if (!image) {
+          if (tiles.size >= 160) {
+            const oldest = tiles.keys().next().value
+            if (oldest) tiles.delete(oldest)
+          }
+          image = new Image()
+          image.crossOrigin = 'anonymous'
+          image.onload = redraw
+          image.onerror = redraw
+          image.src = url
+          tiles.set(url, image)
         }
-        image = new Image()
-        image.crossOrigin = 'anonymous'
-        image.onload = redraw
-        image.onerror = redraw
-        image.src = url
-        tiles.set(url, image)
-      }
-      if (image.complete && image.naturalWidth) {
-        loaded++
-        context.drawImage(image, Math.round((x - left) * tileSize), Math.round((y - top) * tileSize), tileSize, tileSize)
+        if (image.complete && image.naturalWidth) {
+          loaded++
+          context.drawImage(image, Math.round((x - left) * pixels), Math.round((y - top) * pixels), pixels, pixels)
+        }
       }
     }
   }
@@ -123,7 +128,9 @@ export function drawMap(
   context.fillRect(0, height - 25, width, 25)
   context.fillStyle = '#fff'
   context.font = '14px sans-serif'
-  context.fillText(loaded ? attribution : translate('底图正在加载或不可用 · GPS 轨迹仍可查看'), 12, height - 8)
+  const caption = !template ? translate('仅轨迹')
+    : loaded ? attribution : translate('底图正在加载或不可用 · GPS 轨迹仍可查看')
+  context.fillText(caption, 12, height - 8)
 }
 
 export const plotLeft = 102
