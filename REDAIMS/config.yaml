@@ -10,3 +10,5 @@ limits:
   upload_mb: 32
   preview_rows: 200
   max_cells: 2000000
+ui:
+  language: en

@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import type { CatalogNode } from '../api/client'
 import { request, post, formatPath, type MovePreview, type ValidationIssue, type BaseTimetable } from '../api/baseImport'
-import CategoryPicker from './CategoryPicker.vue'
+import ItemPicker from './ItemPicker.vue'
 const props = defineProps<{ nodes: CatalogNode[] }>()
 const emit = defineEmits<{ migrated: [] }>()
 interface Legacy { id: string; batch_id: string | null; name: string; run_no: number }
@@ -15,6 +15,6 @@ async function commit() { if (!preview.value || !confirmed.value) return; busy.v
 onMounted(load)
 </script>
 <template><section v-if="items.length || result" class="legacy-migration"><h3>旧基本图迁移（{{ items.length }}）</h3><p>旧数据仍保留。请逐幅明确唯一实际存储类别；迁移前会备份数据库与受管来源，不自动照搬旧的任意绑定。</p><p v-if="error" class="error">{{ error }}</p><p v-if="result" role="status">{{ result }}</p><ul><li v-for="item in items" :key="item.id">{{ item.name }} / 旧 run_{{ item.run_no }} <button :disabled="busy" @click="choose(item)">选择存储类别并预览</button></li></ul>
-  <CategoryPicker v-if="picker" :nodes="props.nodes" :current="target" @close="picker = false" @choose="inspect" />
-  <div v-if="preview" class="category-context"><p>原存储：{{ formatPath(preview.original.classification_path) || '未分组' }}</p><p>拟存储：{{ formatPath(preview.target_path) }}</p><h4>旧直接绑定</h4><ul><li v-for="binding in preview.original.bindings" :key="binding.scope_id">{{ formatPath(binding.path) }}</li></ul><h4>转换后的来源</h4><ul><li v-for="entry in preview.legacy_binding_changes" :key="entry.scope_id">{{ entry.scope_id }}：{{ entry.after.name || '没有可回溯基本图' }}</li></ul><p v-for="(issue,i) in preview.issues" :key="i" class="error">{{ issue.message }}</p><p v-if="!preview.can_migrate" class="error">目标已占用或存在阻断问题，不能迁移。</p><label class="confirmation"><input v-model="confirmed" type="checkbox" />已核对唯一存储位置和旧引用变化，确认备份并迁移</label><button :disabled="busy || !confirmed || !preview.can_migrate" @click="commit">确认迁移此基本图</button></div>
+  <ItemPicker v-if="picker" :nodes="props.nodes" :current="target" @close="picker = false" @choose="inspect" />
+  <div v-if="preview" class="item-context"><p>原存储：{{ formatPath(preview.original.classification_path) || '未分组' }}</p><p>拟存储：{{ formatPath(preview.target_path) }}</p><h4>旧直接绑定</h4><ul><li v-for="binding in preview.original.bindings" :key="binding.scope_id">{{ formatPath(binding.path) }}</li></ul><h4>转换后的来源</h4><ul><li v-for="entry in preview.legacy_binding_changes" :key="entry.scope_id">{{ entry.scope_id }}：{{ entry.after.name || '没有可回溯基本图' }}</li></ul><p v-for="(issue,i) in preview.issues" :key="i" class="error">{{ issue.message }}</p><p v-if="!preview.can_migrate" class="error">目标已占用或存在阻断问题，不能迁移。</p><label class="confirmation"><input v-model="confirmed" type="checkbox" />已核对唯一存储位置和旧引用变化，确认备份并迁移</label><button :disabled="busy || !confirmed || !preview.can_migrate" @click="commit">确认迁移此基本图</button></div>
 </section></template>

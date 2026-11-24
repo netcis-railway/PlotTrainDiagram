@@ -2,24 +2,24 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { CatalogNode } from '../api/client'
 import { baseApi, formatIssueNode, formatPath, labels, type ImportJob, type BaseTimetable, type ValidationIssue } from '../api/baseImport'
-import CategoryPicker from './CategoryPicker.vue'
+import ItemPicker from './ItemPicker.vue'
 import TrackRepair from './TrackRepair.vue'
 import SequenceRepair from './SequenceRepair.vue'
 const repairOpen = ref(false), sequenceOpen = ref(false), repairStatus = ref('')
-const props = defineProps<{ nodes: CatalogNode[]; initialCategoryId: string }>()
+const props = defineProps<{ nodes: CatalogNode[]; initialItemId: string }>()
 const emit = defineEmits<{ imported: [] }>()
-const owner = ref(props.initialCategoryId), name = ref('基本图'), dateBase = ref('2026-01-01'), dateMode = ref<'rebase' | 'preserve'>('rebase'), sheet = ref('')
+const owner = ref(props.initialItemId), name = ref('基本图'), dateBase = ref('2026-01-01'), dateMode = ref<'rebase' | 'preserve'>('rebase'), sheet = ref('')
 const file = ref<File | null>(null), job = ref<ImportJob | null>(null), jobs = ref<ImportJob[]>([]), saved = ref<BaseTimetable | null>(null)
 const busy = ref(false), error = ref(''), picker = ref(false), activeSheet = ref(''), severity = ref('all')
 const dateConfirmed = ref(false), trainsConfirmed = ref(false), warningsConfirmed = ref(false), confirmed = ref(false), replaceConfirmed = ref(false)
-const category = computed(() => props.nodes.find(n => n.id === owner.value))
+const item = computed(() => props.nodes.find(n => n.id === owner.value))
 const table = computed(() => job.value?.report.previews.find(t => t.name === activeSheet.value))
 const issues = computed(() => job.value?.report.issues.filter(i => severity.value === 'all' || i.severity === severity.value) || [])
 const errors = computed(() => job.value?.report.issues.filter(i => i.severity === 'error').length || 0)
 const canCommit = computed(() => job.value?.report.can_commit && confirmed.value && dateConfirmed.value && trainsConfirmed.value && (!job.value.report.replacement || replaceConfirmed.value) && (!job.value.report.issues.some(i => i.severity === 'warning') || warningsConfirmed.value))
 function path(id: string) { const result: string[] = []; const seen = new Set<string>(); let n = props.nodes.find(n => n.id === id); while (n && !seen.has(n.id)) { seen.add(n.id); result.unshift(`${labels[n.kind]}：${n.name}`); n = props.nodes.find(item => item.id === n?.parent_id) }; return result.join(' → ') }
 function reset() { dateConfirmed.value = false; trainsConfirmed.value = false; warningsConfirmed.value = false; confirmed.value = false; replaceConfirmed.value = false }
-watch(() => props.initialCategoryId, id => { if (id) owner.value = id })
+watch(() => props.initialItemId, id => { if (id) owner.value = id })
 watch([owner, name, dateBase, dateMode, sheet, file], () => { job.value = null; saved.value = null; reset() }, { flush: 'sync' })
 async function loadJobs() { try { jobs.value = await baseApi.jobs() } catch (e) { error.value = String(e) } }
 async function inspect() {
@@ -63,19 +63,19 @@ onMounted(loadJobs)
   <p v-if="repairStatus" role="status">{{ repairStatus }}</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <form @submit.prevent="inspect"><fieldset :disabled="busy" class="import-fields">
-    <div><strong>存储类别：</strong>{{ category ? `${labels[category.kind]} ${category.name}` : '尚未选择' }} <button type="button" @click="picker = true">选择存储类别</button><p class="category-context">{{ path(owner) }}</p></div>
+    <div><strong>存储类别：</strong>{{ item ? `${labels[item.kind]} ${item.name}` : '尚未选择' }} <button type="button" @click="picker = true">选择存储类别</button><p class="item-context">{{ path(owner) }}</p></div>
     <label>基本图名称<input v-model="name" maxlength="200" required /></label><p class="muted">独立编号在首次保存时生成；覆盖或移动保留编号。仅本级已有物理图时需要覆盖确认。</p>
     <label>Excel 文件<input type="file" accept=".xlsx" @change="file = ($event.target as HTMLInputElement).files?.[0] || null" /></label>
     <div class="form-columns"><label>运行基准日<input v-model="dateBase" type="date" min="2020-01-01" required /></label><label>日期解释<select v-model="dateMode"><option value="rebase">源最早日期对齐基准日，保留日偏移</option><option value="preserve">保留现代源日期</option></select></label></div>
     <p class="muted">京沪样例使用 2025-05-25 并对齐源日期。DB_TRACKS/UB_TRACKS 可用 [10,11,12]（全部为到发线，无正线）或 [5,6,7]/6（6号兼作正线和到发线）。空单元格表示资料未知；按线路与车站分别校验。</p>
     <label>TTT 表选择（可空）<input v-model="sheet" placeholder="留空自动识别，或填写 Sheet 名" /></label><button :disabled="!owner || !file || !name.trim()">{{ busy ? '正在处理…' : '四表预检' }}</button>
   </fieldset></form>
-  <CategoryPicker v-if="picker" :nodes="nodes" :current="owner" @close="picker = false" @choose="owner = $event; picker = false" />
+  <ItemPicker v-if="picker" :nodes="nodes" :current="owner" @close="picker = false" @choose="owner = $event; picker = false" />
   <SequenceRepair v-if="sequenceOpen && job" :job-id="job.job_id" :filename="job.filename" @close="sequenceOpen = false" @repaired="repaired" />
   <TrackRepair v-if="repairOpen && job" :job-id="job.job_id" :filename="job.filename" @close="repairOpen = false" @repaired="repaired" />
   <div v-if="job"><button :disabled="busy" @click="sequenceOpen = true">修复SEQ信息</button> <button :disabled="busy" @click="repairOpen = true">修复股道信息</button><h3>预检：{{ job.filename }}</h3><p>{{ job.report.summary }}</p><p v-if="errors" class="error">预检未通过：共 {{ errors }} 项阻断错误。请按具体问题修正后重新预检。</p>
     <div v-if="job.report.replacement" class="replacement-preview"><h3>将覆盖 {{ job.report.replacement.name }} 已存储的基本图</h3><p>{{ job.report.replacement.baseTT_no }} · {{ formatPath(job.report.replacement.classification_path) }}</p><p>原 {{ job.report.replacement.summary.events }} 条访问 → 新 {{ job.report.summary.events }} 条访问</p><label class="confirmation"><input v-model="replaceConfirmed" type="checkbox" :disabled="busy" />确认覆盖本级基本图的四表及受管副本；保留身份与位置，原 Excel 不变</label></div>
-    <p v-else class="category-context">本级尚未存储基本图，正常导入后自动物理绑定。{{ job.report.effective_before.name ? `当前回溯图：${job.report.effective_before.name}，不会覆盖它。` : '' }} 下级自有基本图保持不变。</p>
+    <p v-else class="item-context">本级尚未存储基本图，正常导入后自动物理绑定。{{ job.report.effective_before.name ? `当前回溯图：${job.report.effective_before.name}，不会覆盖它。` : '' }} 下级自有基本图保持不变。</p>
     <details><summary>生效来源变化（{{ job.report.impact.length }} 个对象）</summary><ul><li v-for="r in job.report.impact" :key="r.kind + r.id">{{ r.name }}：{{ r.before.name || '无' }} → {{ r.after.name || '无' }}</li></ul></details>
     <label>问题筛选<select v-model="severity"><option value="all">全部</option><option value="error">阻断错误</option><option value="warning">警告</option></select></label><div class="validation-list"><button v-for="(issue,i) in issues" :key="i" :class="issue.severity === 'error' ? 'validation-error' : 'validation-warning'" @click="locate(issue)">{{ issue.severity === 'error' ? '错误' : '警告' }} · {{ issue.sheet || '导入设置' }} {{ issue.cell || issue.row || '' }} / {{ issue.field }}{{ formatIssueNode(issue) }}：{{ issue.message }}</button></div>
     <label>表格预览<select v-model="activeSheet"><option v-for="t in job.report.previews" :key="t.name">{{ t.name }}</option></select></label><div v-if="table" class="table-wrap"><table><thead><tr><th>源行</th><th v-for="(h,i) in table.headers" :key="i">{{ h }}</th></tr></thead><tbody><tr v-for="row in table.rows" :id="`preview-row-${row.row}`" :key="row.row"><th>{{ row.row }}</th><td v-for="(v,i) in row.values" :key="i" :class="cellIssue(row.row,i)?.severity === 'error' ? 'validation-error' : cellIssue(row.row,i) ? 'validation-warning' : ''" :title="cellIssue(row.row,i)?.message">{{ v ?? '—' }}</td></tr></tbody></table></div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { translate } from './stores/language'
+import SettingsButton from './components/SettingsButton.vue'
 import { nextTick, onUnmounted, ref } from 'vue'
 import { auth } from './api/auth'
 import LoginView from './views/LoginView.vue'
@@ -52,25 +54,25 @@ async function logout() {
 <template>
   <LoginView v-if="!session" :busy="busy" :error="error" @login="login" />
   <div v-else-if="route?.mode === 'timetable'" class="standalone-editor">
-    <header class="app-header"><strong>REDAIMS · 时刻表独立编辑</strong><div class="header-right"><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div></header>
+    <header class="app-header"><strong>{{ translate('REDAIMS · 时刻表独立编辑') }}</strong><div class="header-right"><SettingsButton /><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">{{ translate('退出登录') }}</button></div></header>
     <TimetableWindowView :target="route" />
   </div>
   <div v-else class="app-shell" :class="{ collapsed }">
     <aside class="app-sidebar">
-      <div class="sidebar-brand"><span class="brand-mark">R</span><span v-if="!collapsed">REDAIMS<small>运行图分析系统</small></span></div>
-      <nav aria-label="功能导航">
-        <button :class="{ active: view === 'catalog' }" :aria-current="view === 'catalog' ? 'page' : undefined" title="分类管理" @click="view = 'catalog'"><span class="nav-icon" aria-hidden="true">▦</span><span v-if="!collapsed">分类管理</span></button>
-        <button :class="{ active: view === 'import' }" :aria-current="view === 'import' ? 'page' : undefined" title="基本图导入 / 预览" @click="view = 'import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="base" /></span><span v-if="!collapsed">基本图导入 / 预览</span></button>
-        <button :class="{ active: view === 'run-import' }" :aria-current="view === 'run-import' ? 'page' : undefined" title="run 导入 / 预检" @click="view = 'run-import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="run" /></span><span v-if="!collapsed">run 导入 / 预检</span></button>
-        <button title="创建实验" @click="createExperiment"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="experiment" /></span><span v-if="!collapsed">创建实验</span></button>
+      <div class="sidebar-brand"><span class="brand-mark">R</span><span v-if="!collapsed">REDAIMS<small>{{ translate('实验数据分析管理') }}</small></span></div>
+      <nav :aria-label="translate('功能导航')">
+        <button :class="{ active: view === 'catalog' }" :aria-current="view === 'catalog' ? 'page' : undefined" :title="translate('调度数据管理')" @click="view = 'catalog'"><span class="nav-icon" aria-hidden="true">▦</span><span v-if="!collapsed">{{ translate('调度数据管理') }}</span></button>
+        <button :class="{ active: view === 'import' }" :aria-current="view === 'import' ? 'page' : undefined" :title="translate('基本图导入 / 预览')" @click="view = 'import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="base" /></span><span v-if="!collapsed">{{ translate('基本图导入 / 预览') }}</span></button>
+        <button :class="{ active: view === 'run-import' }" :aria-current="view === 'run-import' ? 'page' : undefined" :title="translate('run 导入 / 预检')" @click="view = 'run-import'"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="run" /></span><span v-if="!collapsed">{{ translate('run 导入 / 预检') }}</span></button>
+        <button :title="translate('创建实验')" @click="createExperiment"><span class="nav-icon" aria-hidden="true"><CatalogEntityIcon kind="experiment" /></span><span v-if="!collapsed">{{ translate('创建实验') }}</span></button>
         <button :class="{ active: view === 'gps' }" :aria-current="view === 'gps' ? 'page' : undefined" title="GPS Data" @click="openGps"><span class="nav-icon" aria-hidden="true">⌖</span><span v-if="!collapsed">GPS Data</span></button>
       </nav>
-      <div v-if="!collapsed" class="sidebar-footer">RAILWAY RESEARCH<br />工作区 · V0.1</div>
+      <div v-if="!collapsed" class="sidebar-footer">RAILWAY RESEARCH<br />{{ translate('工作区 · V0.1') }}</div>
     </aside>
     <div class="app-body">
       <header class="app-header">
-        <div class="header-left"><button class="header-button" :aria-expanded="!collapsed" :aria-label="collapsed ? '展开导航' : '折叠导航'" @click="collapsed = !collapsed">☰</button><span class="breadcrumb">工作区 / {{ view === 'gps' ? 'GPS Data' : view === 'catalog' ? '分类管理' : view === 'import' ? '基本图导入 / 预览' : 'run 导入 / 预检' }}</span></div>
-        <div class="header-right"><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">退出登录</button></div>
+        <div class="header-left"><button class="header-button" :aria-expanded="!collapsed" :aria-label="collapsed ? translate('展开导航') : translate('折叠导航')" @click="collapsed = !collapsed">☰</button><span class="breadcrumb">Workspace / {{ view === 'gps' ? 'GPS Data' : view === 'catalog' ? translate('调度数据管理') : view === 'import' ? translate('基本图导入 / 预览') : translate('run 导入 / 预检') }}</span></div>
+        <div class="header-right"><SettingsButton /><ThemeToggle /><button class="header-button" :disabled="busy" @click="logout">{{ translate('退出登录') }}</button></div>
       </header>
       <div class="app-content">
         <p v-if="error" role="alert" class="error">{{ error }}</p>

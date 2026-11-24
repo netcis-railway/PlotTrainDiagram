@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -7,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseModel):
+    ui_language: Literal["auto", "zh-CN", "en"] = "auto"
     solver_log_config: Path = ROOT / "solver_logs.json"
     database: Path = ROOT / "data/rail_data.duckdb"
     source_files: Path | None = None
@@ -33,6 +35,7 @@ def load_settings(path: Path | None = None) -> Settings:
     gps = raw.get("gps", {})
     gps_data = Path(storage.get("gps_data", "data/GPSdata"))
     return Settings(
+        ui_language=raw.get("ui", {}).get("language", "auto"),
         database=database,
         gps_data=gps_data if gps_data.is_absolute() else path.parent / gps_data,
         gps_tiles=gps.get("tiles", Settings.model_fields["gps_tiles"].default),

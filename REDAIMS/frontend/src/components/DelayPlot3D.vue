@@ -65,7 +65,7 @@ function draw() {
   segment(origin,xEnd,text);segment(origin,yEnd,text);segment(project({...zBase,z:floor}),zEnd,text)
   const xName=outward(project({x:nx/2,y:frontY,z:floor}),project({x:nx/2,y:backY,z:floor}),48)
   const yName=outward(project({x:frontX,y:ny/2,z:floor}),project({x:backX,y:ny/2,z:floor}),50)
-  // Reserve axis names before packing category and numeric tick labels.
+  // Reserve axis names before packing item and numeric tick labels.
   label('X：车站',xName.x,xName.y);label('Y：车次号',yName.x,yName.y);label('Z：延误（'+unitName.value+'）',zEnd.x,zEnd.y-20)
   // Common categorical axes: no lines or surfaces are drawn between different trains.
   for(const x of ticks(scene.stations.length,7)){

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from "../stores/language"
 import { nextTick, ref, watch } from 'vue'
 import type { TimetableActionRequest } from '../catalogActions'
 import type { CatalogNode } from '../api/client'
@@ -40,9 +41,9 @@ watch(() => props.actionRequest, request => {
   activeView.value = 'timetable'
 })
 </script>
-<template><h2>基本图</h2><p>当前查看类别：{{ scopePath }}</p><p v-if="error" class="error" role="alert">{{ error }}</p>
-  <template v-if="detail"><p class="category-context">{{ resolution?.effective.mode === 'inherited' ? '回溯使用上级基本图' : '物理绑定' }} · 实际存储位置：{{ formatPath(detail.classification_path) }}</p>
-    <dl class="base-info-grid"><dt>基本图</dt><dd>{{ detail.name }} · {{ detail.baseTT_no }}</dd><dt>基准日期</dt><dd>{{ detail.date_base }}</dd><dt>车站 / 列车 / 访问</dt><dd>{{ detail.summary.nodes }} / {{ detail.summary.trains }} / {{ detail.summary.events }}</dd><template v-for="s in detail.source_files" :key="s.id"><dt>原始导入来源</dt><dd><a :href="`/api/v1/source-files/${s.id}`">{{ s.filename }}</a><br />{{ s.managed_path }}</dd></template><template v-if="detail.working_file"><dt>当前Excel工作副本</dt><dd>{{ detail.working_file.managed_path }}</dd></template></dl>
+<template><h2>{{ translate('基本图') }}</h2><p>当前查看类别：{{ scopePath }}</p><p v-if="error" class="error" role="alert">{{ error }}</p>
+  <template v-if="detail"><p class="item-context">{{ resolution?.effective.mode === 'inherited' ? '回溯使用上级基本图' : '物理绑定' }} · 实际存储位置：{{ formatPath(detail.classification_path) }}</p>
+    <dl class="base-info-grid"><dt>{{ translate('基本图') }}</dt><dd>{{ detail.name }} · {{ detail.baseTT_no }}</dd><dt>基准日期</dt><dd>{{ detail.date_base }}</dd><dt>车站 / 列车 / 访问</dt><dd>{{ detail.summary.nodes }} / {{ detail.summary.trains }} / {{ detail.summary.events }}</dd><template v-for="s in detail.source_files" :key="s.id"><dt>原始导入来源</dt><dd><a :href="`/api/v1/source-files/${s.id}`">{{ s.filename }}</a><br />{{ s.managed_path }}</dd></template><template v-if="detail.working_file"><dt>当前Excel工作副本</dt><dd>{{ detail.working_file.managed_path }}</dd></template></dl>
     <div class="editor-actions" role="group" aria-label="基本图编辑方式"><button :aria-pressed="activeView === 'timetable'" :disabled="workbookDirty" @click="activeView = 'timetable'">时刻表编辑</button><button :aria-pressed="activeView === 'workbook'" :disabled="timetableDirty" @click="activeView = 'workbook'">四表原始数据</button><span v-if="timetableDirty || workbookDirty" class="muted">切换编辑方式前，请先保存或放弃当前修改。</span></div>
     <TimetableEditor v-if="activeView === 'timetable'" :key="detail.id" object-type="base" :object-id="detail.id" :nodes="nodes" :action-request="actionRequest" @draft-changed="timetableDirty = $event" @changed="changed" />
     <BaseWorkbookEditor v-else :key="detail.id" :base-id="detail.id" @draft-changed="workbookDirty = $event" @saved="changed" @backup-updated="changed(detail.owner_category_id)" />

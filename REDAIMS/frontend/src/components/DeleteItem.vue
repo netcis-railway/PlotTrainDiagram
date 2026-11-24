@@ -33,8 +33,8 @@ async function remove() {
 }
 </script>
 <template>
-  <div class="deletion-panel"><h3>删除分类：{{ labels[node.kind] }} {{ node.name }}</h3>
-    <p class="deletion-path"><strong>拟删除分类的完整路径：</strong>{{ path(node.id) }}</p><p>删除“{{ node.name }}”及其全部子类别。请先预览影响，再选择 run 的去向。</p>
+  <div class="deletion-panel"><h3>删除条目：{{ labels[node.kind] }} {{ node.name }}</h3>
+    <p class="deletion-path"><strong>拟删除条目的完整路径：</strong>{{ path(node.id) }}</p><p>删除“{{ node.name }}”及其全部子类别。请先预览影响，再选择 run 的去向。</p>
     <button type="button" :disabled="busy" @click="inspect">预览删除影响</button>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <form v-if="preview" @submit.prevent="remove">
@@ -50,7 +50,7 @@ async function remove() {
       <p v-if="action === 'move' && !preview.eligible_batches.length">没有可用目标批次，请取消并先在删除范围之外创建批次。</p>
       <p v-if="action === 'delete'" class="error">所列 run 将被永久删除，不可恢复。</p>
       <label class="confirmation"><input v-model="confirmed" type="checkbox" :disabled="busy" />我已核对删除范围及 run 处理方式，确认执行。</label>
-      <div><button type="submit" class="danger" :disabled="busy || !preview.can_delete || !confirmed || !action || (action === 'move' && !target)">{{ busy ? '正在删除…' : '确认删除分类及子类别' }}</button> <button type="button" :disabled="busy" @click="preview = null">取消</button></div>
+      <div><button type="submit" class="danger" :disabled="busy || !preview.can_delete || !confirmed || !action || (action === 'move' && !target)">{{ busy ? '正在删除…' : '确认删除条目及子类别' }}</button> <button type="button" :disabled="busy" @click="preview = null">取消</button></div>
     </form>
   </div>
 </template>

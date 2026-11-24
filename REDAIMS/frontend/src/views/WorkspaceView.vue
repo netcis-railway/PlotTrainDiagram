@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from '../stores/language'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import RunAnalysis from '../components/RunAnalysis.vue'
 import ExperimentManager from '../components/ExperimentManager.vue'
@@ -13,13 +14,13 @@ import ImportPreview from '../components/ImportPreview.vue'
 import CatalogSplitter from '../components/CatalogSplitter.vue'
 import BaseDiagramInfo from '../components/BaseDiagramInfo.vue'
 import { baseReferenceId, viewReferenceId, analysisReferenceId, logReferenceId, experimentEntityId, experimentTreeNodes, type CatalogTreeNode } from '../types/catalogTree'
-import CategoryTree from '../components/CategoryTree.vue'
+import ItemTree from '../components/ItemTree.vue'
 import BaseImport from '../components/BaseImport.vue'
 import LegacyBaseMigration from '../components/LegacyBaseMigration.vue'
 import RunDetails from '../components/RunDetails.vue'
 import RunImport from '../components/RunImport.vue'
 import { baseApi, type BaseTimetable, type Resolution } from '../api/baseImport'
-import DeleteCategory from '../components/DeleteCategory.vue'
+import DeleteItem from '../components/DeleteItem.vue'
 import { deletionApi, type UngroupedRun } from '../api/client'
 import { api, type CatalogNode, type Kind } from '../api/client'
 
@@ -88,6 +89,9 @@ function openExperimentRun(id: string) {
   if (entry) select(entry)
 }
 const labels: Record<CreationKind, string> = { user: '研究员', network: '路网', scenario: '场景', case: '案例', algorithm: '算法', batch: '批次', run: 'run' }
+const localizedLabels = computed(() => Object.fromEntries(
+  Object.entries(labels).map(([kind, label]) => [kind, translate(label)]),
+) as Record<CreationKind, string>)
 const parents: Record<CreationKind, Kind | null> = { user: null, network: 'user', scenario: 'network', case: 'scenario', algorithm: 'case', batch: 'algorithm', run: 'batch' }
 const nodes = ref<CatalogNode[]>([])
 const ungrouped = ref<UngroupedRun[]>([])
@@ -231,16 +235,16 @@ function treePath(id: string): string {
   if (entry?.experimentReference) {
     const reference = entry.experimentReference
     const experiment = experiments.value.find(e => e.id === reference.experimentId)
-    return `${categoryPath(entry.parent_id!)} → 实验：${experiment?.name || ''}${reference.virtual ? `（引用，实体存放：${categoryPath(reference.ownerId)}）` : ''}`
+    return `${itemPath(entry.parent_id!)} → 实验：${experiment?.name || ''}${reference.virtual ? `（引用，实体存放：${itemPath(reference.ownerId)}）` : ''}`
   }
-  if (entry?.analysisReference || entry?.logReference) return `${categoryPath(entry.parent_id!)} → ${entry.name}`
+  if (entry?.analysisReference || entry?.logReference) return `${itemPath(entry.parent_id!)} → ${entry.name}`
   const view = entry?.viewReference
-  if (view) return `${categoryPath(view.runId)} → 视图：${savedViews.value.find(item => item.id === view.viewId)?.name || ''}`
+  if (view) return `${itemPath(view.runId)} → 视图：${savedViews.value.find(item => item.id === view.viewId)?.name || ''}`
   const item = treeNodes.value.find(n => n.id === id)?.baseReference
-  if (!item) return categoryPath(id)
-  return `${categoryPath(item.scopeId)} → 基本图：${bases.value.find(b => b.id === item.runId)?.name || ''}`
+  if (!item) return itemPath(id)
+  return `${itemPath(item.scopeId)} → 基本图：${bases.value.find(b => b.id === item.runId)?.name || ''}`
 }
-function categoryPath(id: string): string {
+function itemPath(id: string): string {
   const parts: string[] = []
   const visited = new Set<string>()
   let node = nodes.value.find(item => item.id === id)
@@ -252,7 +256,7 @@ function categoryPath(id: string): string {
   }
   return parts.join(' → ')
 }
-const currentPath = computed(() => current.value ? categoryPath(current.value.id) : '尚未选择分类')
+const currentPath = computed(() => current.value ? itemPath(current.value.id) : '尚未选择分类')
 const creationParentNodes = computed(() => {
   const chain: CatalogNode[] = []
   const visited = new Set<string>()
@@ -266,7 +270,7 @@ const creationParentNodes = computed(() => {
 })
 const creationParentPath = computed(() => !parents[kind.value]
   ? '根目录（新建研究员）'
-  : parentId.value ? categoryPath(parentId.value) : '请先选择上级分类')
+  : parentId.value ? itemPath(parentId.value) : '请先选择上级条目')
 const parentOptions = computed(() => nodes.value.filter(n => n.kind === parents[kind.value]))
 let resolutionVersion = 0
 async function refreshResolution() {
@@ -424,10 +428,10 @@ function changeKind() {
   parentId.value = ancestor?.id ?? ''
   if (ancestor) setCurrent(ancestor)
 }
-async function saveCategory() {
+async function saveitem() {
   if (busy.value || !current.value || current.value.kind === 'run' || selectedBaseId.value || isAnalysisChild.value || experimentSelection.value) return
   const newName = draftName.value.trim()
-  if (!newName) { error.value = '类别名称不能为空'; return }
+  if (!newName) { error.value = '条目名称不能为空'; return }
   busy.value = true; error.value = ''
   const targetId = current.value.id
   const changes = { name: newName, notes: draftNotes.value }
@@ -473,74 +477,74 @@ onUnmounted(() => { workspaceClosed = true; viewGeneration++; viewListVersion++;
   <CatalogContextMenu v-if="contextMenu" :key="contextMenu.nodeId" :actions="actions" :name="selectedEntry?.name || ''" :x="contextMenu.x" :y="contextMenu.y" @action="performAction" @close="closeContextMenu" />
   <DeleteCatalogItem v-if="deleteTarget" :key="deleteTarget.entryId" :name="deleteTarget.name" :message="deleteMessage" :busy="deleteBusy" :error="deleteError" @confirm="deleteItem" @close="cancelDelete" />
   <SolverLogImport v-if="logRunId" :key="logRunId" :run-id="logRunId" :run-name="nodes.find(node => node.id === logRunId)?.name || logRunId" @close="logRunId = ''" @imported="afterLogImported" />
-  <div class="workspace-status"><span>工作区</span><span role="status">{{ status }}</span></div>
+  <div class="workspace-status"><span>{{ translate('工作区') }}</span><span role="status">{{ translate(status) }}</span></div>
   <main class="workspace" :class="{ 'import-workspace': view !== 'catalog' }" :style="{ '--catalog-width': `${sidebarWidth}px` }">
-    <aside v-show="view === 'catalog'" id="catalog-navigation" class="category-sidebar">
-      <div class="category-sidebar-heading"><h2>项目分类</h2><button @click="refresh" :disabled="busy">刷新</button></div>
-      <p v-if="!nodes.length">尚无分类，请点击“新建”创建研究员。</p>
-      <CategoryTree :nodes="treeNodes" :selected="selectedTreeId" :labels="labels" :path="treePath" context-menu @select="select" @contextmenu="openContextMenu"><template #actions><button type="button" class="tree-new-experiment" @click="createExperiment">新建 Experiment 实验</button></template></CategoryTree>
+    <aside v-show="view === 'catalog'" id="catalog-navigation" class="item-sidebar">
+      <div class="item-sidebar-heading"><h2>{{ translate('数据浏览') }}</h2><button @click="refresh" :disabled="busy">{{ translate('刷新') }}</button></div>
+      <p v-if="!nodes.length">{{ translate('尚无人员，请点击“新建”创建研究员。') }}</p>
+      <ItemTree :nodes="treeNodes" :selected="selectedTreeId" :labels="localizedLabels" :path="treePath" context-menu @select="select" @contextmenu="openContextMenu"><template #actions><button type="button" class="tree-new-experiment" @click="createExperiment">{{ translate('新建 Experiment 实验') }}</button></template></ItemTree>
     </aside>
     <CatalogSplitter v-show="view === 'catalog'" v-model="sidebarWidth" />
     <section ref="mainPanel">
-      <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="viewLoading" role="status">正在读取保存视图…</p>
+      <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="viewLoading" role="status">{{ translate('正在读取保存视图…') }}</p>
       <div v-if="view === 'catalog'" class="catalog-editor">
-        <div class="catalog-tabs" role="tablist" aria-label="分类管理操作">
+        <div class="catalog-tabs" role="tablist" :aria-label="translate('条目管理操作')">
           <button v-for="(tab, index) in tabs" :id="`catalog-tab-${tab.id}`" :key="tab.id" type="button" role="tab"
             :aria-selected="activeTab === tab.id" :aria-controls="`catalog-panel-${tab.id}`" :tabindex="activeTab === tab.id ? 0 : -1"
-            :class="{ active: activeTab === tab.id }" @click="switchTab(tab.id)" @keydown="tabKeydown($event, index)">{{ tab.title }}</button>
+            :class="{ active: activeTab === tab.id }" @click="switchTab(tab.id)" @keydown="tabKeydown($event, index)">{{ translate(tab.title) }}</button>
         </div>
         <article v-if="activeTab === 'view'" id="catalog-panel-view" role="tabpanel" aria-labelledby="catalog-tab-view" tabindex="0">
           <template v-if="current">
-            <h2>查看编辑：{{ selectedAnalysis ? analysisLabel(selectedAnalysis.node_type) + ' ' + selectedAnalysis.name : selectedLog ? '求解日志 ' + selectedLog.filename : selectedDiagramView ? '视图 ' + selectedDiagramView.name : selectedBase ? '基本图 ' + selectedBase.name : labels[current.kind] + ' ' + current.name }}</h2>
-            <p class="category-context"><strong>完整分类路径：</strong>{{ selectedBase || isAnalysisChild ? treePath(selectedTreeId) : currentPath }}</p>
-            <div v-if="current.kind !== 'run' || selectedBase || isAnalysisChild" class="catalog-actions" role="group" aria-label="所选条目操作"><strong>操作</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ action.label }}</button></div>
-            <form v-if="!selectedBase && !isAnalysisChild && current.kind !== 'run'" aria-label="编辑分类" @submit.prevent="saveCategory">
-              <label>类别名称<input v-model="draftName" required maxlength="200" :disabled="busy" /></label>
-              <label>分类备注<textarea v-model="draftNotes" maxlength="20000" :disabled="busy" /></label><button :disabled="busy || !draftName.trim()">{{ busy ? '正在保存…' : '保存修改' }}</button>
+            <h2>{{ translate('查看编辑：') }}{{ selectedAnalysis ? analysisLabel(selectedAnalysis.node_type) + ' ' + selectedAnalysis.name : selectedLog ? '求解日志 ' + selectedLog.filename : selectedDiagramView ? '视图 ' + selectedDiagramView.name : selectedBase ? '基本图 ' + selectedBase.name : localizedLabels[current.kind] + ' ' + current.name }}</h2>
+            <p class="item-context"><strong>{{ translate('完整数据路径：') }}</strong>{{ selectedBase || isAnalysisChild ? treePath(selectedTreeId) : currentPath }}</p>
+            <div v-if="current.kind !== 'run' || selectedBase || isAnalysisChild" class="catalog-actions" role="group" :aria-label="translate('所选条目操作')"><strong>{{ translate('操作') }}</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ translate(action.label) }}</button></div>
+            <form v-if="!selectedBase && !isAnalysisChild && current.kind !== 'run'" :aria-label="translate('编辑条目')" @submit.prevent="saveitem">
+              <label>{{ translate('条目名称') }}<input v-model="draftName" required maxlength="200" :disabled="busy" /></label>
+              <label>{{ translate('条目备注') }}<textarea v-model="draftNotes" maxlength="20000" :disabled="busy" /></label><button :disabled="busy || !draftName.trim()">{{ busy ? translate('正在保存…') : translate('保存修改') }}</button>
             </form>
             <BaseDiagramInfo v-if="selectedBase" :key="selectedBase.id + editorKey" :base-id="selectedBase.id" :scope-path="currentPath" :resolution="resolution" :nodes="nodes" :action-request="actionRequest" @changed="afterDataChanged" />
             <template v-else-if="current.kind === 'run'">
               <RunDetails ref="runDetails" :key="current.id + editorKey" :run-id="current.id" :nodes="nodes" :action-request="actionRequest" @view-saved="afterViewSaved" @analysis-saved="afterAnalysisSaved" @run-updated="afterRunUpdated" @logs-changed="refreshSavedViews" @changed="afterDataChanged" />
               <RunAnalysis v-if="openedAnalysis || openedView || openedLogId" :key="openedAnalysis?.id || openedView?.id || openedLogId" :run-id="current.id" :run-name="current.name" :can-shift="!!runDetails?.canTimeShift" @time-shift="runDetails?.openTimeShift()" @close="closeAnalysisWindow" :target="{ node: openedAnalysis || undefined, diagram: openedView || undefined, logId: openedLogId || undefined }" @saved="afterAnalysisSaved" @view-updated="afterViewSaved" @run-updated="afterRunUpdated" @logs-changed="refreshSavedViews" />
             </template>
-            <div v-else class="category-context"><p>当前有效基本图：{{ resolution?.effective.name || '无' }} <span v-if="resolution?.effective.base_tt_id">（{{ resolution.effective.mode === 'physical' ? '本级存储' : '回溯上级' }}）</span></p></div>
+            <div v-else class="item-context"><p>{{ translate('当前有效基本图：') }}{{ resolution?.effective.name || '无' }} <span v-if="resolution?.effective.base_tt_id">（{{ resolution.effective.mode === 'physical' ? translate('本级存储') : translate('回溯上级') }}）</span></p></div>
           </template>
-          <div v-else class="empty-state"><h2>查看编辑</h2><p>从左侧选择分类查看和编辑，或创建新的分类。</p><button @click="activeTab = 'new'">新建分类</button></div>
-          <details class="ungrouped-runs"><summary>未分组 run（{{ ungrouped.length }}）</summary><p v-if="!ungrouped.length">暂无未分组 run。</p><ul><li v-for="run in ungrouped" :key="run.id">{{ run.name }} / {{ run.run_no }} · 原归属：{{ run.origin_path.map(n => n.name).join(' → ') }}</li></ul></details>
+          <div v-else class="empty-state"><h2>{{ translate('查看编辑') }}</h2><p>从左侧选择分类查看和编辑，或创建新的条目。</p><button @click="activeTab = 'new'">新建条目</button></div>
+          <details class="ungrouped-runs"><summary>{{ translate('未分组 run') }}（{{ ungrouped.length }}）</summary><p v-if="!ungrouped.length">{{ translate('暂无未分组 run。') }}</p><ul><li v-for="run in ungrouped" :key="run.id">{{ run.name }} / {{ run.run_no }} · {{ translate('原归属：') }}{{ run.origin_path.map(n => n.name).join(' → ') }}</li></ul></details>
         </article>
-      <article v-if="activeTab === 'new'" id="catalog-panel-new" role="tabpanel" aria-labelledby="catalog-tab-new" tabindex="0"><h2>新建分类：{{ labels[kind] }}</h2><p>按研究员 → 路网 → 场景 → 案例 → 算法 → 批次 → run 组织运行方案。当前新建级别：<strong>{{ labels[kind] }}</strong>。</p>
-        <div class="category-context" aria-live="polite">
-          <p><strong>当前选中分类路径：</strong>{{ currentPath }}</p>
-          <p><strong>新分类归属路径：</strong>{{ creationParentPath }}</p>
+      <article v-if="activeTab === 'new'" id="catalog-panel-new" role="tabpanel" aria-labelledby="catalog-tab-new" tabindex="0"><h2>{{ translate('新建条目：') }}{{ localizedLabels[kind] }}</h2><p>按研究员 → 路网 → 场景 → 案例 → 算法 → 批次 → run 组织运行方案。当前新建级别：<strong>{{ localizedLabels[kind] }}</strong>。</p>
+        <div class="item-context" aria-live="polite">
+          <p><strong>{{ translate('当前选中条目路径：') }}</strong>{{ currentPath }}</p>
+          <p><strong>{{ translate('新条目归属路径：') }}</strong>{{ creationParentPath }}</p>
         </div>
         <form @submit.prevent="createNode">
           <div v-if="parents[kind]" class="parent-selector">
-            <label for="creation-parent">上级类别</label>
+            <label for="creation-parent">{{ translate('上级条目') }}</label>
             <div v-if="creationParentNodes.length" class="parent-path-table-wrap">
-              <table class="parent-path-table" aria-label="上级分类完整路径">
-                <thead><tr><th v-for="node in creationParentNodes" :key="node.id" scope="col">{{ labels[node.kind] }}</th></tr></thead>
+              <table class="parent-path-table" :aria-label="translate('上级条目完整路径')">
+                <thead><tr><th v-for="node in creationParentNodes" :key="node.id" scope="col">{{ localizedLabels[node.kind] }}</th></tr></thead>
                 <tbody><tr><td v-for="node in creationParentNodes" :key="node.id">{{ node.name }}</td></tr></tbody>
               </table>
             </div>
-            <p v-else class="muted">请先选择上级分类</p>
-            <select id="creation-parent" v-model="parentId" required @change="selectParent"><option disabled value="">请选择上级分类</option><option v-for="node in parentOptions" :key="node.id" :value="node.id">{{ node.name }}</option></select>
+            <p v-else class="muted">{{ translate('请先选择上级条目') }}</p>
+            <select id="creation-parent" v-model="parentId" required @change="selectParent"><option disabled value="">{{ translate('请选择上级条目') }}</option><option v-for="node in parentOptions" :key="node.id" :value="node.id">{{ node.name }}</option></select>
           </div>
-          <label>新建类别 类型<select v-model="kind" @change="changeKind"><option v-for="(label, key) in labels" :key="key" :value="key">{{ label }}</option></select></label>
-          <p v-if="kind === 'run'" class="muted" role="status">run 通过导入 Excel 时刻表创建，并归属上面选定的批次；基本图仍独立管理。</p>
-          <button v-if="kind === 'run'" type="button" :disabled="!parentId" @click="emit('openRunImport')">导入 run 时刻表</button>
-          <template v-if="kind !== 'run'"><label>名称<input v-model="name" required maxlength="200" /></label>
-          <label>备注<textarea v-model="notes" maxlength="20000" /></label>
-          <button :disabled="busy || !name.trim()">{{ busy ? '正在保存…' : '创建分类' }}</button></template>
+          <label>{{ translate('新建条目 类型') }}<select v-model="kind" @change="changeKind"><option v-for="(label, key) in localizedLabels" :key="key" :value="key">{{ label }}</option></select></label>
+          <p v-if="kind === 'run'" class="muted" role="status">{{ translate('run 通过导入 Excel 时刻表创建，并归属上面选定的批次；基本图仍独立管理。') }}</p>
+          <button v-if="kind === 'run'" type="button" :disabled="!parentId" @click="emit('openRunImport')">{{ translate('导入 run 时刻表') }}</button>
+          <template v-if="kind !== 'run'"><label>{{ translate('名称') }}<input v-model="name" required maxlength="200" /></label>
+          <label>{{ translate('备注') }}<textarea v-model="notes" maxlength="20000" /></label>
+          <button :disabled="busy || !name.trim()">{{ busy ? translate('正在保存…') : translate('创建条目') }}</button></template>
         </form>
       </article>
         <article v-if="activeTab === 'delete'" id="catalog-panel-delete" role="tabpanel" aria-labelledby="catalog-tab-delete" tabindex="0">
-          <DeleteCategory v-if="current && current.kind !== 'run'" :key="current.id" :node="current" :nodes="nodes" @deleted="afterDelete" />
-          <template v-else><h2>删除分类</h2><p class="empty-state">{{ current?.kind === 'run' ? '当前选中的是 run。请选中所属批次或上级分类，再预览删除范围和 run 处理方式。' : '请从左侧选择要删除的分类。' }}</p></template>
+          <DeleteItem v-if="current && current.kind !== 'run'" :key="current.id" :node="current" :nodes="nodes" @deleted="afterDelete" />
+          <template v-else><h2>{{ translate('删除条目') }}</h2><p class="empty-state">{{ current?.kind === 'run' ? translate('当前选中的是 run。请选中所属批次或上级条目，再预览删除范围和 run 处理方式。') : translate('请从左侧选择要删除的条目。') }}</p></template>
         </article>
         <article v-if="activeTab === 'base'" id="catalog-panel-base" role="tabpanel" aria-labelledby="catalog-tab-base" tabindex="0">
-          <div v-if="current" class="catalog-actions" role="group" aria-label="所选条目操作"><strong>操作</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ action.label }}</button></div>
+          <div v-if="current" class="catalog-actions" role="group" :aria-label="translate('所选条目操作')"><strong>{{ translate('操作') }}</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ translate(action.label) }}</button></div>
           <BaseDiagramInfo v-if="current" :key="currentBaseId + editorKey" :base-id="currentBaseId" :scope-path="currentPath" :resolution="resolution" :nodes="nodes" :action-request="actionRequest" @changed="afterDataChanged" />
-          <template v-else><h2>基本图</h2><p class="empty-state">请从左侧选择分类或基本图条目。</p></template>
+          <template v-else><h2>{{ translate('基本图') }}</h2><p class="empty-state">请从左侧选择分类或基本图条目。</p></template>
         </article>
         <article v-if="activeTab === 'experiments'" id="catalog-panel-experiments" role="tabpanel" aria-labelledby="catalog-tab-experiments" tabindex="0">
           <ExperimentManager :nodes="nodes" :experiments="experiments" :experiment-id="selectedExperimentId" :initial-owner-id="current?.kind === 'run' ? current.parent_id || '' : current?.id || ''" @changed="afterExperimentChanged" @select="selectExperiment" @open-run="openExperimentRun" @logs-changed="refreshSavedViews" />
@@ -548,7 +552,7 @@ onUnmounted(() => { workspaceClosed = true; viewGeneration++; viewListVersion++;
       </div>
       <LegacyBaseMigration v-if="view !== 'run-import'" :nodes="nodes" @migrated="refresh" />
       <RunImport v-if="view === 'run-import'" :nodes="nodes" :initial-batch-id="current?.kind === 'run' ? current.parent_id || '' : current?.kind === 'batch' ? current.id : ''" @imported="afterRunImported" />
-      <div v-show="view === 'import'"><BaseImport :nodes="nodes" :initial-category-id="current?.kind === 'run' ? current.parent_id || '' : current?.id || ''" @imported="refresh" /><details><summary>独立的 Excel 结构预览</summary><ImportPreview /></details></div>
+      <div v-show="view === 'import'"><BaseImport :nodes="nodes" :initial-item-id="current?.kind === 'run' ? current.parent_id || '' : current?.id || ''" @imported="refresh" /><details><summary>{{ translate('独立的 Excel 结构预览') }}</summary><ImportPreview /></details></div>
     </section>
   </main>
 </template>

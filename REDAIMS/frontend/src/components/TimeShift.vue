@@ -23,7 +23,7 @@ onUnmounted(() => previousFocus?.focus())
 </script>
 <template><dialog ref="dialog" class="track-repair-dialog time-shift-dialog" tabindex="-1" aria-labelledby="time-shift-title" @cancel.prevent="!busy && emit('close')">
   <h2 id="time-shift-title">整车时间平移</h2><p>将所选列车整条运行线的全部到发时刻平移相同时间，包含被筛选隐藏的车站。已有空时刻保持为空，股道和 SEQ 不变。</p>
-  <p class="category-context">正数表示推迟，负数表示提前；在当前草稿上继续平移。结果进入编辑草稿，仍需校验并保存。不会自动调整其他列车或检查运行可行性。</p>
+  <p class="item-context">正数表示推迟，负数表示提前；在当前草稿上继续平移。结果进入编辑草稿，仍需校验并保存。不会自动调整其他列车或检查运行可行性。</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="busy" role="status">正在生成平移草稿…</p>
   <fieldset :disabled="busy"><div class="form-columns"><label>平移量<input v-model="amount" inputmode="numeric" placeholder="例如 5 或 -120" /></label><label>单位<select v-model="unit"><option value="60">分钟</option><option value="1">秒</option></select></label></div>
     <div class="repair-tools"><label>查找列车<input v-model="search" placeholder="车次或基准日" /></label><button @click="selected = trains.map(train => train.id)">全选列车</button><button @click="selected = []">清空选择</button><span>已选 {{ selected.length }} / {{ trains.length }} 列车</span></div>

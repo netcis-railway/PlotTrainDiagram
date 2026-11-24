@@ -1,5 +1,7 @@
 import { channels, type Point } from './api/gps'
 
+import { translate } from './stores/language'
+
 const tileSize = 256
 export type MapPosition = { x: number; y: number; zoom: number }
 type XY = [number, number]
@@ -115,13 +117,13 @@ export function drawMap(
     }
     last = next
   }
-  if (first) marker(context, first, '#4ade80', '起点')
-  if (final) marker(context, final, '#fb7185', '终点')
+  if (first) marker(context, first, '#4ade80', translate('起点'))
+  if (final) marker(context, final, '#fb7185', translate('终点'))
   context.fillStyle = '#101a25e8'
   context.fillRect(0, height - 25, width, 25)
   context.fillStyle = '#fff'
   context.font = '14px sans-serif'
-  context.fillText(loaded ? attribution : '底图正在加载或不可用 · GPS 轨迹仍可查看', 12, height - 8)
+  context.fillText(loaded ? attribution : translate('底图正在加载或不可用 · GPS 轨迹仍可查看'), 12, height - 8)
 }
 
 export const plotLeft = 102
@@ -166,8 +168,8 @@ export function drawSeries(
     const top = row * plotRow + 12
     const bottom = top + plotRow - 26
     ctx.fillStyle = channel.color
-    ctx.fillText(`${channel.label} ${channel.unit}`, 10, top + 13)
-    if (!Number.isFinite(low)) { ctx.fillText('当前时间范围无数据', plotLeft + 12, top + 30); continue }
+    ctx.fillText(`${translate(channel.label)} ${channel.unit}`, 10, top + 13)
+    if (!Number.isFinite(low)) { ctx.fillText(translate('当前时间范围无数据'), plotLeft + 12, top + 30); continue }
     if (high === low) { low -= .5; high += .5 }
     const digits = channel.index === 1 || channel.index === 2 ? 5 : 2
     ctx.fillStyle = '#cfe0ee'

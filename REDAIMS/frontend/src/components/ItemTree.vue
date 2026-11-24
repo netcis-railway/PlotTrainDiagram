@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from '../stores/language'
 import { computed, ref, watch } from 'vue'
 import type { Kind } from '../api/client'
 import type { CatalogTreeNode } from '../types/catalogTree'
@@ -51,7 +52,7 @@ function toggle(id: string) {
 function expandAll() { collapsed.value = new Set(); persist() }
 function collapseAll() { collapsed.value = new Set(props.nodes.filter(n => children.value.has(n.id)).map(n => n.id)); persist() }
 watch([() => props.selected, () => props.nodes.find(n => n.id === props.selected)?.parent_id], ([id]) => {
-  // Reveal selections made by the parent dropdown or by creating a new category.
+  // Reveal selections made by the parent dropdown or by creating a new item.
   const next = new Set(collapsed.value)
   const visited = new Set<string>()
   let parent = props.nodes.find(n => n.id === id)?.parent_id
@@ -97,13 +98,13 @@ function keydown(event: KeyboardEvent, index: number) {
 }
 </script>
 <template>
-  <div class="tree-toolbar"><button type="button" :disabled="!nodes.length" @click="expandAll">全部展开</button><button type="button" :disabled="!nodes.length" @click="collapseAll">全部折叠</button><slot name="actions" /></div>
-  <div ref="root" class="category-tree" role="tree" :aria-label="treeLabel ?? '工作区分类'">
+  <div class="tree-toolbar"><button type="button" :disabled="!nodes.length" @click="expandAll">{{ translate('全部展开') }}</button><button type="button" :disabled="!nodes.length" @click="collapseAll">{{ translate('全部折叠') }}</button><slot name="actions" /></div>
+  <div ref="root" class="item-tree" role="tree" :aria-label="treeLabel ?? translate('工作区分类')">
     <div v-for="(row, index) in rows" :key="row.node.id" role="treeitem" data-tree-row tabindex="0"
       :aria-level="row.depth + 1" :aria-selected="selected === row.node.id" :aria-expanded="row.expandable ? !collapsed.has(row.node.id) : undefined"
-      class="category-tree-row" :class="{ active: selected === row.node.id }" :style="{ paddingLeft: `${8 + row.depth * 16}px` }" :title="path(row.node.id)"
+      class="item-tree-row" :class="{ active: selected === row.node.id }" :style="{ paddingLeft: `${8 + row.depth * 16}px` }" :title="path(row.node.id)"
       @contextmenu="contextmenu(row.node, $event)" @click="emit('select', row.node)" @dblclick="row.expandable && toggle(row.node.id)" @keydown.self="keydown($event, index)">
-      <button v-if="row.expandable" class="tree-chevron" type="button" tabindex="-1" :aria-label="`${collapsed.has(row.node.id) ? '展开' : '折叠'} ${row.node.name}`" @click.stop="toggle(row.node.id)" @dblclick.stop>
+      <button v-if="row.expandable" class="tree-chevron" type="button" tabindex="-1" :aria-label="`${collapsed.has(row.node.id) ? translate('展开') : translate('折叠')} ${row.node.name}`" @click.stop="toggle(row.node.id)" @dblclick.stop>
         <svg viewBox="0 0 16 16" aria-hidden="true" :class="{ expanded: !collapsed.has(row.node.id) }"><path d="m6 3 5 5-5 5" /></svg>
       </button><span v-else class="tree-chevron-placeholder" aria-hidden="true" />
       <slot name="icon" :row="row" :expanded="row.expandable && !collapsed.has(row.node.id)">
@@ -125,7 +126,7 @@ function keydown(event: KeyboardEvent, index: number) {
       </svg>
       <svg v-else class="tree-folder" viewBox="0 0 20 18" aria-hidden="true"><path v-if="row.expandable && !collapsed.has(row.node.id)" d="M2 6V3h6l2 2h7v2M2 7h17l-3 9H2Z" /><path v-else d="M2 3h6l2 2h8v11H2Z" /></svg>
       </slot>
-      <span class="tree-name">{{ row.node.name }}</span><small class="tree-kind">{{ row.node.experimentReference ? (row.node.experimentReference.virtual ? '实验引用' : '实验实体') : row.node.logReference ? '求解日志' : row.node.analysisReference ? analysisLabel(row.node.analysisReference.nodeType) : row.node.viewReference ? '视图' : row.node.baseReference ? '基本图' : labels[row.node.kind] }}</small>
+      <span class="tree-name">{{ row.node.name }}</span><small class="tree-kind">{{ row.node.experimentReference ? (row.node.experimentReference.virtual ? translate('实验引用') : translate('实验实体')) : row.node.logReference ? translate('求解日志') : row.node.analysisReference ? analysisLabel(row.node.analysisReference.nodeType) : row.node.viewReference ? translate('视图') : row.node.baseReference ? translate('基本图') : labels[row.node.kind] }}</small>
     </div>
   </div>
 </template>

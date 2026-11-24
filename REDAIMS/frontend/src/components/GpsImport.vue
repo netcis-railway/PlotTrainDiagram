@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from '../stores/language'
 import { computed, ref } from 'vue'
 import { channels, formatLabels, type Preview, type Summary, type TestDetail } from '../api/gps'
 import type { gpsClient } from '../api/gps'
@@ -27,7 +28,7 @@ const required = new Set(['time', 'longitude', 'latitude'])
 const mappingIssue = computed(() => {
   if (preview.value && preview.value.format !== 'p-gear') return ''
   const missing = fields.filter(field => required.has(field.key) && !(columns.value[field.key] >= 0))
-  if (missing.length) return '请选择必填字段：' + missing.map(field => field.label).join('、')
+  if (missing.length) return translate('请选择必填字段：') + ' ' + missing.map(field => translate(field.label)).join(', ')
   const selected = new Map<number, string>()
   for (const field of fields) {
     const index = columns.value[field.key]
@@ -91,7 +92,7 @@ async function submit(commit: boolean) {
   const options = mapping()
   if (commit && checked.value !== options) return
   if (commit && (props.version || summary.value?.invalid) &&
-    !window.confirm(props.version ? '替换当前轨迹数据？旧图表会保留为历史结果。' : '继续导入并保留有效数据？')) return
+    !window.confirm(translate(props.version ? '替换当前轨迹数据？旧图表会保留为历史结果。' : '继续导入并保留有效数据？'))) return
   busy.value = true
   error.value = ''
   const query = {
@@ -119,61 +120,61 @@ async function submit(commit: boolean) {
 
 <template>
   <details :open="!version || undefined">
-    <summary>{{ version ? '替换轨迹文件' : '导入轨迹文件' }}</summary>
+    <summary>{{ version ? translate('替换轨迹文件') : translate('导入轨迹文件') }}</summary>
     <fieldset :disabled="busy" class="import-options">
-      <input aria-label="选择 GPS 轨迹文件" type="file" accept=".csv,.gpx,.kml,.mkl,.kmz" @change="choose" />
-      <label>数据格式 <select v-model="format" @change="inspect">
-        <option value="auto">自动检测</option><option value="p-gear">P-Gear（CSV）</option><option value="gpx">GPX</option>
+      <input :aria-label="translate('选择 GPS 轨迹文件')" type="file" accept=".csv,.gpx,.kml,.mkl,.kmz" @change="choose" />
+      <label>{{ translate('数据格式') }} <select v-model="format" @change="inspect">
+        <option value="auto">{{ translate('自动检测') }}</option><option value="p-gear">{{ translate('P-Gear（CSV）') }}</option><option value="gpx">GPX</option>
         <option value="kml">KML / MKL</option><option value="kmz">KMZ</option>
       </select></label>
-      <label v-if="preview ? preview.format === 'p-gear' : ['auto', 'p-gear'].includes(format)">编码 <select v-model="encoding" @change="inspect">
-        <option value="auto">自动</option><option value="utf-8-sig">UTF-8</option>
+      <label v-if="preview ? preview.format === 'p-gear' : ['auto', 'p-gear'].includes(format)">{{ translate('编码') }} <select v-model="encoding" @change="inspect">
+        <option value="auto">{{ translate('自动') }}</option><option value="utf-8-sig">UTF-8</option>
         <option value="gb18030">GB18030</option><option value="utf-16">UTF-16</option>
       </select></label>
-      <label v-if="preview ? preview.format === 'p-gear' : ['auto', 'p-gear'].includes(format)">分隔符 <select v-model="delimiter" @change="inspect">
-        <option value="auto">自动</option><option value=",">逗号</option>
-        <option value=";">分号</option><option :value="'\t'">制表符</option>
+      <label v-if="preview ? preview.format === 'p-gear' : ['auto', 'p-gear'].includes(format)">{{ translate('分隔符') }} <select v-model="delimiter" @change="inspect">
+        <option value="auto">{{ translate('自动') }}</option><option value=",">{{ translate('逗号') }}</option>
+        <option value=";">{{ translate('分号') }}</option><option :value="'\t'">{{ translate('制表符') }}</option>
       </select></label>
       <template v-if="preview?.format === 'p-gear'">
-        <p>识别结果 P-Gear · {{ preview.encoding }} · {{ preview.delimiter === '\t' ? '制表符' : preview.delimiter }}</p>
-        <p class="file-parameters"><strong>文件参数</strong> {{ preview.file_parameters || '（空）' }}</p>
+        <p>{{ translate('识别结果') }} P-Gear · {{ preview.encoding }} · {{ preview.delimiter === '\t' ? translate('制表符') : preview.delimiter }}</p>
+        <p class="file-parameters"><strong>{{ translate('文件参数') }}</strong> {{ preview.file_parameters || translate('（空）') }}</p>
         <div class="sample">
-          <table><thead><tr><th v-for="(header, index) in preview.headers" :key="index">{{ header || '未命名列' }}</th></tr></thead>
+          <table><thead><tr><th v-for="(header, index) in preview.headers" :key="index">{{ header || translate('未命名列') }}</th></tr></thead>
             <tbody><tr v-for="(row, index) in preview.rows" :key="index">
               <td v-for="(_, column) in preview.headers" :key="column">{{ row[column] }}</td>
             </tr></tbody></table>
         </div>
         <div class="mapping">
-          <label v-for="field in fields" :key="field.key">{{ field.label }}{{ required.has(field.key) ? '（必填）' : '' }}
+          <label v-for="field in fields" :key="field.key">{{ translate(field.label) }}{{ required.has(field.key) ? translate('（必填）') : '' }}
             <select v-model.number="columns[field.key]">
-              <option :value="-1">未映射</option>
+              <option :value="-1">{{ translate('未映射') }}</option>
               <option v-for="(header, index) in preview.headers" :key="index" :value="index">{{ index + 1 }} · {{ header }}</option>
             </select>
           </label>
-          <label>时间格式 <select v-model="timeFormat">
-            <option value="iso">日期与时间（ISO）</option><option value="elapsed_s">相对秒</option>
-            <option value="elapsed_ms">相对毫秒</option><option value="epoch_s">Unix 秒</option>
-            <option value="epoch_ms">Unix 毫秒</option>
+          <label>{{ translate('时间格式') }} <select v-model="timeFormat">
+            <option value="iso">{{ translate('日期与时间（ISO）') }}</option><option value="elapsed_s">{{ translate('相对秒') }}</option>
+            <option value="elapsed_ms">{{ translate('相对毫秒') }}</option><option value="epoch_s">{{ translate('Unix 秒') }}</option>
+            <option value="epoch_ms">{{ translate('Unix 毫秒') }}</option>
           </select></label>
-          <label v-if="timeFormat === 'iso' || timeFormat.startsWith('epoch')">时区 <input v-model="timezone" /></label>
-          <label>源速度单位 <select v-model="speed"><option>km/h</option><option>m/s</option><option>mph</option></select></label>
-          <label>源海拔单位 <select v-model="altitude"><option>m</option><option>ft</option></select></label>
-          <label>源加速度单位 <select v-model="acceleration"><option>G</option><option>m/s²</option></select></label>
-          <label>源角度单位 <select v-model="angle"><option value="degrees">度</option><option value="radians">弧度</option></select></label>
-          <label>断点间隔（秒） <input v-model.number="gap" type="number" min="0.001" max="86400" step="any" /></label>
+          <label v-if="timeFormat === 'iso' || timeFormat.startsWith('epoch')">{{ translate('时区') }} <input v-model="timezone" /></label>
+          <label>{{ translate('源速度单位') }} <select v-model="speed"><option>km/h</option><option>m/s</option><option>mph</option></select></label>
+          <label>{{ translate('源海拔单位') }} <select v-model="altitude"><option>m</option><option>ft</option></select></label>
+          <label>{{ translate('源加速度单位') }} <select v-model="acceleration"><option>G</option><option>m/s²</option></select></label>
+          <label>{{ translate('源角度单位') }} <select v-model="angle"><option value="degrees">{{ translate('度') }}</option><option value="radians">{{ translate('弧度') }}</option></select></label>
+          <label>{{ translate('断点间隔（秒）') }} <input v-model.number="gap" type="number" min="0.001" max="86400" step="any" /></label>
         </div>
         <p v-if="mappingIssue" role="status">{{ mappingIssue }}</p>
-        <button type="button" :disabled="!!mappingIssue" @click="submit(false)">校验完整 CSV</button>
+        <button type="button" :disabled="!!mappingIssue" @click="submit(false)">{{ translate('校验完整 CSV') }}</button>
       </template>
-      <p v-else-if="preview">识别结果 {{ formatLabels[preview.format] }}{{ preview.file_parameters ? ' · ' + preview.file_parameters : '' }}</p>
+      <p v-else-if="preview">{{ translate('识别结果') }} {{ formatLabels[preview.format] }}{{ preview.file_parameters ? ' · ' + preview.file_parameters : '' }}</p>
         <template v-if="summary && checked === mapping()">
-          <p>有效轨迹点 {{ summary.valid }} · 无效轨迹行 {{ summary.invalid }} · 乱序 {{ summary.unordered }} · 重复时间 {{ summary.duplicates }}</p>
-          <p v-if="summary.sample_index">文件没有采样时间，横轴按采样序号显示。</p>
+          <p>{{ translate('有效轨迹点') }} {{ summary.valid }} · {{ translate('无效轨迹行') }} {{ summary.invalid }} · {{ translate('乱序') }} {{ summary.unordered }} · {{ translate('重复时间') }} {{ summary.duplicates }}</p>
+          <p v-if="summary.sample_index">{{ translate('文件没有采样时间，横轴按采样序号显示。') }}</p>
           <ul v-if="summary.issues.length"><li v-for="issue in summary.issues" :key="issue.line">第 {{ issue.line }} {{ preview?.format === 'p-gear' ? '行' : '个轨迹点' }} · {{ issue.reason }}</li></ul>
-          <button type="button" @click="submit(true)">确认导入</button>
+          <button type="button" @click="submit(true)">{{ translate('确认导入') }}</button>
         </template>
     </fieldset>
-    <p v-if="busy" role="status">正在处理轨迹文件…</p>
+    <p v-if="busy" role="status">{{ translate('正在处理轨迹文件…') }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
   </details>
 </template>

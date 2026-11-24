@@ -7,6 +7,20 @@ Rescheduling Experiment Data Analysis and Information Management System for Rail
 
 
 
+## 界面语言和设置
+
+在项目根目录的 `config.yaml` 中添加顶层配置：
+
+```yaml
+ui:
+  language: auto
+```
+
+- `auto`（默认）允许在「设置」中选择中文或 English，选择保存在当前浏览器。
+- `zh-CN` 固定中文，`en` 固定英文。固定模式下语言选择器禁用。
+- 修改配置后重启后端并刷新页面。中英文使用不同登录页布局。设置中的修改密码和注册邮箱为预留项。
+
+
 ## 目录
 - [启动后端（项目根目录，PowerShell）](#启动后端项目根目录powershell)
 - [启动前端（另一个终端）](#启动前端另一个终
@@ -107,13 +121,132 @@ cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS\frontend
 ### 在Aliyun等云平台部署
 需要通过设置安全组等，设置允许公网访问前端端口（10973），并在浏览器中访问公网IP:10973。后端不需要公网访问，前端会转发/api请求到后端。
 
+配置已完成并上线：
+已完成端口分离：
+
+https://47.94.142.219/：WordPress，HTTPS 443
+https://47.94.142.219:10973/：REDAIMS
+/api/v1/health：同样通过 10973 和 Basic Auth
+10973 未登录访问返回 401
+
+REDAIMS HTTPS：https://47.94.142.219/
+API：https://47.94.142.219/api/v1/health
+未登录首页和健康检查均返回 401
+WordPress HTTP/HTTPS 均正常返回 200
+后端仍监听 127.0.0.1:8000
+Vite 的 10973 已停止
+密码文件权限为 root:www 的 0640
+
+浏览器使用账号 REDAIMS 和刚创建的密码登录。该入口目前使用 IP 自签证书，浏览器会提示证书风险，正式域名证书配置后可解决。
+
+请在阿里云安全组中撤销外网 TCP 10973 入方向规则，保留 SSH 22 规则及其他现有规则。配置文件位于 redaims.conf。
+
+在重新连接服务器后，按以下方式重启。
+
+**启动后端**
+
+```bash
+tmux has-session -t REDAIMS-backend 2>/dev/null \
+  && tmux kill-session -t REDAIMS-backend
+
+tmux new-session -d -s REDAIMS-backend \
+  'cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/backend &&
+   source ../.venv/bin/activate &&
+   uvicorn app.main:app --host 127.0.0.1 --port 8000'
+```
+
+查看或追踪日志：
+
+```bash
+tmux attach -t REDAIMS-backend
+# 按 Ctrl+B，然后按 D 可脱离会话
+```
+
+**重启前端静态部署**
+
+REDAIMS 不再需要 Vite。修改前端源码后重新构建：
+
+```bash
+cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend
+PATH=/opt/node22/bin:$PATH npm run build
+sudo cp -a dist/. /var/www/redaims/
+```
+
+Nginx 监听 443 和 10973，不需要重启前端进程：
+
+```bash
+nginx -t && nginx -s reload
+```
+
+**验证**
+
+```bash
+curl http://127.0.0.1:8000/api/v1/health
+curl -k -I https://127.0.0.1:10973/
+ss -ltnp | grep -E ':(80|443|10973|8000)\b'
+```
+
+若后端已异常退出，可以直接重新运行上述 tmux 命令。长期稳定运行更推荐后续配置 systemd 服务来替代 tmux。
+
+是的，修改前端 Vue 后，通常流程是：
+
+```bash
+cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend
+PATH=/opt/node22/bin:$PATH npm run build
+cp -a dist/. /var/www/redaims/
+nginx -t
+```
+
+静态文件部署完成后不一定需要 reload；`redaims` 是普通磁盘目录，Nginx 每次读取，无需 reload。
+
+不过，`redaims`不是由 WordPress 管理的虚拟机，也不是独立容器。具体是：
+
+- `Nginx` 在运行 REDAIMS 的 Web 服务
+- `redaims` 保存构建后的 HTML、CSS、JS 和图片
+- REDAIMS 的独立 Nginx server 块监听 `10973`
+- WordPress 则继续由 80/443 端口中的 `wordpress.conf` 提供 `html`
+- 后端仍由 tmux 中的 Uvicorn 在 `127.0.0.1:8000` 运行
+
+它们共享的只有服务器和 Nginx进程，站点和目录彼此独立。
+
+一种更省事的部署命令：
+
+```bash
+cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend &&
+PATH=/opt/node22/bin:$PATH npm run build &&
+rm -rf /var/www/redaims/* &&
+cp -a dist/. /var/www/redaims/
+```
+
+不要直接删除后端或 WordPress目录。复制完成后，可以刷新：
+
+```text
+https://47.94.142.219:10973/
+```
+
+如果使用了新 hash 文件名，浏览器会按新 `index.html`重新加载资源。
+
 ## 配置文件（可手工编辑）
+
+语言由项目根目录的 config.yaml 控制。要固定为英文，加入以下顶层配置：
+```yaml
+ui:
+  language: en
+```
+
+取值：
+（1） auto（默认）	用户可在设置中切换语言，选择自动保存在当前浏览器
+（2）zh-CN	固定中文版登录页和界面，禁用语言选择
+（3）en	固定英文版登录页和界面，禁用语言选择
+
+
+设置页还预留了修改密码和注册邮箱，目前显示为禁用。语言偏好现阶段按浏览器保存。
 
 ### 时刻表导入配置：
 
-已将 run 导入表单的默认运行基准日改为  **2025 年 4 月 8 日** 。以后可在 import-defaults.json 中设置：
+已将 run 导入表单的默认运行基准日改为  **2025 年 4 月 8 日** 。以后可在 `import-defaults.json` 中设置：
 
-```
+```json
 {
   "runDateBase": "2025-04-08"
 }

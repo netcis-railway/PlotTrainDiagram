@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { translate } from '../stores/language'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import GpsAnalysis from '../components/GpsAnalysis.vue'
 import GpsImport from '../components/GpsImport.vue'
-import CategoryTree from '../components/CategoryTree.vue'
+import ItemTree from '../components/ItemTree.vue'
 import CatalogSplitter from '../components/CatalogSplitter.vue'
 import type { CatalogTreeNode } from '../types/catalogTree'
 import type { Kind } from '../api/client'
@@ -46,6 +47,9 @@ const treeLabels: Record<Kind, string> = {
   user: '用户', network: '线路', batch: 'test', run: 'sector',
   scenario: '', case: '', algorithm: '',
 }
+const localizedTreeLabels = computed(() => Object.fromEntries(
+  Object.entries(treeLabels).map(([kind, label]) => [kind, translate(label)]),
+) as Record<Kind, string>)
 const treeNodes = computed(() => {
   const nodes: CatalogTreeNode[] = []
   const paths = new Map<string, string>()
@@ -177,7 +181,7 @@ function selectTreeNode(node: CatalogTreeNode) {
 }
 
 function createUser() {
-  const name = window.prompt('新建 GPS 用户名')?.trim()
+  const name = window.prompt(translate('新建 GPS 用户名'))?.trim()
   if (!name) return
   void run(async () => {
     const result = await client.named<{ name: string }>('/users', 'POST', name)
@@ -196,7 +200,7 @@ function reloadSource() {
       { method: 'POST' },
     )
     closePreview()
-    notice.value = '已重新读取原始文件并更新分析。'
+    notice.value = translate('已重新读取原始文件并更新分析。')
   })
 }
 
@@ -224,14 +228,14 @@ function exportData(ranges: SampleRange[]) {
 }
 
 function saveSection(ranges: SampleRange[]) {
-  const name = window.prompt('输入 section 名称')?.trim()
+  const name = window.prompt(translate('输入 section 名称'))?.trim()
   if (!name) return
   void run(async () => {
     const current = detail.value
     if (!current) return
     const section = await client.json<GpsSection>(path.value + '/sections', editRequest(ranges, name))
     updateSection(section)
-    notice.value = `已保存 section「${section.name}」。`
+    notice.value = `${translate('已保存 section：')} ${section.name}`
   })
 }
 
@@ -248,7 +252,7 @@ function updateSection(section: GpsSection) {
 function renameSection() {
   const current = openSection.value
   if (!current) return
-  const name = window.prompt('修改 section 名称', current.section.name)?.trim()
+  const name = window.prompt(translate('修改 section 名称'), current.section.name)?.trim()
   if (!name || name === current.section.name) return
   void run(async () => {
     const section = await client.named<GpsSection>(path.value + '/sections/' + current.section.id, 'PATCH', name)
@@ -268,7 +272,7 @@ function saveEdits(target: 'working' | 'original') {
     })
     closeEditConfirmation()
     closePreview()
-    notice.value = target === 'original' ? '已覆盖原始文件和工作数据。' : '已更新工作数据，原始文件已保留。'
+    notice.value = target === 'original' ? translate('已覆盖原始文件和工作数据。') : translate('已更新工作数据，原始文件已保留。')
   })
 }
 
@@ -301,7 +305,7 @@ function downloadSection() {
 function edit(kind: 'line' | 'test', rename = false) {
   const existing = kind === 'line' ? line.value?.name : detail.value?.test.name
   const label = kind === 'line' ? '线路' : 'test'
-  const name = window.prompt(rename ? `修改${label}名称` : `新建${label}名称`, rename ? existing : '')?.trim()
+  const name = window.prompt(translate(rename ? `修改${label}名称` : `新建${label}名称`), rename ? existing : '')?.trim()
   if (!name) return
   void run(async () => {
     if (kind === 'line') {
@@ -317,7 +321,7 @@ function edit(kind: 'line' | 'test', rename = false) {
 }
 
 function remove() {
-  if (!window.confirm('删除此 test 及其轨迹文件、配置和已保存图表？')) return
+  if (!window.confirm(translate('删除此 test 及其轨迹文件、配置和已保存图表？'))) return
   void run(async () => {
     await client.json(path.value, { method: 'DELETE' })
     selectLine(lineId.value)
@@ -333,7 +337,7 @@ function save(kind: 'map' | 'series', image: Blob, settings: object) {
       kind, version: current.test.version!, settings_json: JSON.stringify(settings),
     }, image)
     detail.value = { ...current, test: { ...current.test, charts: [chart, ...current.test.charts] } }
-    notice.value = '图表已保存到当前 test。'
+    notice.value = translate('图表已保存到当前 test。')
   })
 }
 
@@ -358,15 +362,15 @@ function showChart(chart: Chart, download = false) {
 
 <template>
   <main class="workspace" :style="{ '--catalog-width': `${sidebarWidth}px` }">
-    <aside id="gps-navigation" class="category-sidebar" aria-label="GPS 分类树">
-      <div class="category-sidebar-heading">
+    <aside id="gps-navigation" class="item-sidebar" :aria-label="translate('GPS 分类树')">
+      <div class="item-sidebar-heading">
         <h2>GPS Data</h2>
-        <button type="button" :disabled="busy" @click="refresh">刷新</button>
+        <button type="button" :disabled="busy" @click="refresh">{{ translate('刷新') }}</button>
       </div>
-      <CategoryTree :nodes="treeNodes.nodes" :selected="selectedNode" :labels="treeLabels" :path="treePath"
-        storage-key="redaims.gps-tree-collapsed" tree-label="GPS 分类" @select="selectTreeNode">
+      <ItemTree :nodes="treeNodes.nodes" :selected="selectedNode" :labels="localizedTreeLabels" :path="treePath"
+        storage-key="redaims.gps-tree-collapsed" :tree-label="translate('GPS 分类')" @select="selectTreeNode">
         <template #actions>
-          <button type="button" :disabled="busy" @click="createUser">新建用户</button>
+          <button type="button" :disabled="busy" @click="createUser">{{ translate('新建用户') }}</button>
         </template>
         <template #icon="{ row, expanded }">
           <svg v-if="row.node.kind === 'run'" class="tree-diagram" viewBox="0 0 20 18" aria-hidden="true">
@@ -377,19 +381,19 @@ function showChart(chart: Chart, download = false) {
             <path v-else d="M2 3h6l2 2h8v11H2Z" />
           </svg>
         </template>
-      </CategoryTree>
+      </ItemTree>
     </aside>
-    <CatalogSplitter v-model="sidebarWidth" controls="gps-navigation" label="调整 GPS 导航栏宽度" />
-    <section class="gps-main" aria-label="GPS 工作区">
+    <CatalogSplitter v-model="sidebarWidth" controls="gps-navigation" :label="translate('调整 GPS 导航栏宽度')" />
+    <section class="gps-main" :aria-label="translate('GPS 工作区')">
       <p v-if="error && !pendingEdits" role="alert" class="gps-error">{{ error }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <header v-if="!testId" class="page-heading">
         <h2>{{ line?.name || user }}</h2>
-        <button v-if="line" type="button" :disabled="busy" @click="edit('line', true)">重命名线路</button>
-        <button type="button" :disabled="busy" @click="edit(line ? 'test' : 'line')">{{ line ? '新建 test' : '新建线路' }}</button>
+        <button v-if="line" type="button" :disabled="busy" @click="edit('line', true)">{{ translate('重命名线路') }}</button>
+        <button type="button" :disabled="busy" @click="edit(line ? 'test' : 'line')">{{ line ? translate('新建 test') : translate('新建线路') }}</button>
       </header>
       <template v-if="!testId">
-        <p v-if="!(line ? line.tests : lines).length">{{ line ? '该线路还没有 test。' : '新建线路后即可添加 test。' }}</p>
+        <p v-if="!(line ? line.tests : lines).length">{{ line ? translate('该线路还没有 test。') : translate('新建线路后即可添加 test。') }}</p>
         <ul class="overview-list"><li v-for="item in line ? line.tests : lines" :key="item.id">
           <button type="button" :disabled="busy" @click="line ? run(() => loadTest(item.id)) : selectLine(item.id)">{{ item.name }}</button>
         </li></ul>
@@ -398,37 +402,37 @@ function showChart(chart: Chart, download = false) {
         <section v-if="openSection">
           <header class="page-heading">
             <h2>{{ detail.test.name }} / {{ openSection.section.name }}</h2>
-            <button type="button" :disabled="busy" @click="openSection = undefined">返回 test</button>
-            <button type="button" :disabled="busy" @click="renameSection">重命名 section</button>
-            <button type="button" :disabled="busy" @click="downloadSection">下载 section CSV</button>
+            <button type="button" :disabled="busy" @click="openSection = undefined">{{ translate('返回 test') }}</button>
+            <button type="button" :disabled="busy" @click="renameSection">{{ translate('重命名 section') }}</button>
+            <button type="button" :disabled="busy" @click="downloadSection">{{ translate('下载 section CSV') }}</button>
           </header>
           <GpsAnalysis :key="openSection.section.id" :data="openSection.data" :tiles="tiles"
             :attribution="attribution" :saving="busy" read-only />
         </section>
         <div v-show="!openSection">
         <header class="page-heading"><h2>{{ detail.test.name }}</h2>
-          <button type="button" :disabled="busy" @click="edit('test', true)">重命名</button>
-          <button type="button" :disabled="busy" @click="remove">删除 test</button>
+          <button type="button" :disabled="busy" @click="edit('test', true)">{{ translate('重命名') }}</button>
+          <button type="button" :disabled="busy" @click="remove">{{ translate('删除 test') }}</button>
         </header>
         <p v-if="detail.test.filename" class="filename">{{ detail.test.filename }} · {{ formatLabels[detail.test.format ?? 'p-gear'] }}</p>
         <p v-if="detail.source_path" class="filename">
-          原始文件（相对于 GPS 数据目录） <code>{{ detail.source_path }}</code>
-          <button type="button" :disabled="busy" @click="reloadSource">重新读取原始文件</button>
+          {{ translate('原始文件（相对于 GPS 数据目录）') }} <code>{{ detail.source_path }}</code>
+          <button type="button" :disabled="busy" @click="reloadSource">{{ translate('重新读取原始文件') }}</button>
         </p>
         <p v-if="detail.working_path" class="filename">
-          工作数据（相对于 GPS 数据目录） <code>{{ detail.working_path }}</code>
+          {{ translate('工作数据（相对于 GPS 数据目录）') }} <code>{{ detail.working_path }}</code>
         </p>
         <p v-if="detail.data?.file_parameters !== undefined" class="file-parameters">
-          <strong>文件参数</strong> {{ detail.data.file_parameters || '（空）' }}
+          <strong>{{ translate('文件参数') }}</strong> {{ detail.data.file_parameters || translate('（空）') }}
         </p>
         <GpsImport :key="testId + (detail.test.version || '')" :client="client" :path="path" :version="detail.test.version"
           @imported="pendingEdits = undefined; detail = $event; closePreview()" />
         <template v-if="detail.data">
           <div class="overview">
-            <span>有效点 {{ detail.data.summary.valid }}</span>
-            <span>无效轨迹行 {{ detail.data.summary.invalid }}</span>
-            <span v-if="!detail.data.summary.sample_index">用时 {{ detail.data.summary.duration.toFixed(1) }} s</span>
-            <span>估算距离 {{ (detail.data.summary.distance / 1000).toFixed(3) }} km</span>
+            <span>{{ translate('有效点') }} {{ detail.data.summary.valid }}</span>
+            <span>{{ translate('无效轨迹行') }} {{ detail.data.summary.invalid }}</span>
+            <span v-if="!detail.data.summary.sample_index">{{ translate('用时') }} {{ detail.data.summary.duration.toFixed(1) }} s</span>
+            <span>{{ translate('估算距离') }} {{ (detail.data.summary.distance / 1000).toFixed(3) }} km</span>
             <span v-if="detail.data.summary.start">{{ detail.data.summary.start }} ～ {{ detail.data.summary.end }}</span>
           </div>
           <GpsAnalysis :key="detail.test.version" :data="detail.data" :tiles="tiles" :attribution="attribution"
@@ -436,31 +440,31 @@ function showChart(chart: Chart, download = false) {
             @save-edits="confirmEdits" />
           <dialog v-if="pendingEdits" ref="editConfirmation" class="edit-confirmation"
             aria-labelledby="gps-edit-title" @cancel.prevent="!busy && closeEditConfirmation()">
-            <h3 id="gps-edit-title">保存修改</h3>
-            <p>保存后，已删除的区段将从当前工作数据中移除，且无法通过撤销恢复。</p>
-            <p>覆盖原始文件会用 REDAIMS 生成的同格式文件替换服务器内的原始副本。生成文件保留已识别的轨迹字段。</p>
+            <h3 id="gps-edit-title">{{ translate('保存修改') }}</h3>
+            <p>{{ translate('保存后，已删除的区段将从当前工作数据中移除，且无法通过撤销恢复。') }}</p>
+            <p>{{ translate('覆盖原始文件会用 REDAIMS 生成的同格式文件替换服务器内的原始副本。生成文件保留已识别的轨迹字段。') }}</p>
             <p v-if="error" role="alert" class="gps-error">{{ error }}</p>
-            <p v-if="busy" role="status">正在保存…</p>
+            <p v-if="busy" role="status">{{ translate('正在保存…') }}</p>
             <div class="edit-confirmation-actions">
-              <button type="button" :disabled="busy" @click="saveEdits('working')">只覆盖工作数据</button>
+              <button type="button" :disabled="busy" @click="saveEdits('working')">{{ translate('只覆盖工作数据') }}</button>
               <button v-if="detail.test.format !== 'kml' && detail.test.format !== 'kmz'"
-                type="button" class="danger" :disabled="busy" @click="saveEdits('original')">同时覆盖原始文件</button>
-              <button type="button" autofocus :disabled="busy" @click="closeEditConfirmation">取消</button>
+                type="button" class="danger" :disabled="busy" @click="saveEdits('original')">{{ translate('同时覆盖原始文件') }}</button>
+              <button type="button" autofocus :disabled="busy" @click="closeEditConfirmation">{{ translate('取消') }}</button>
             </div>
           </dialog>
         </template>
         <section v-if="detail.test.charts.length" class="saved">
-          <h3>已保存图表</h3>
+          <h3>{{ translate('已保存图表') }}</h3>
           <ul><li v-for="chart in detail.test.charts" :key="chart.id">
-            <span>{{ chart.kind === 'map' ? '地图轨迹' : '指标时序图' }} · {{ new Date(chart.created).toLocaleString() }}{{ chart.version !== detail.test.version ? ' · 历史结果' : '' }}</span>
-            <button type="button" :disabled="busy" @click="showChart(chart)">预览</button>
-            <button type="button" :disabled="busy" @click="showChart(chart, true)">下载</button>
+            <span>{{ chart.kind === 'map' ? translate('地图轨迹') : translate('指标时序图') }} · {{ new Date(chart.created).toLocaleString() }}{{ chart.version !== detail.test.version ? ' · 历史结果' : '' }}</span>
+            <button type="button" :disabled="busy" @click="showChart(chart)">{{ translate('预览') }}</button>
+            <button type="button" :disabled="busy" @click="showChart(chart, true)">{{ translate('下载') }}</button>
           </li></ul>
-          <figure v-if="preview"><button type="button" @click="closePreview">关闭预览</button><img :src="preview.url" alt="已保存的 GPS 图表" /></figure>
+          <figure v-if="preview"><button type="button" @click="closePreview">{{ translate('关闭预览') }}</button><img :src="preview.url" alt="已保存的 GPS 图表" /></figure>
         </section>
         </div>
       </template>
-      <p v-else-if="busy" role="status">正在加载 test…</p>
+      <p v-else-if="busy" role="status">{{ translate('正在加载 test…') }}</p>
     </section>
   </main>
 </template>

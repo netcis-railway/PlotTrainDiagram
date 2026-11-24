@@ -32,7 +32,7 @@ onUnmounted(() => previousFocus?.focus())
 <template><dialog ref="dialog" class="track-repair-dialog sequence-repair-dialog" tabindex="-1" @cancel.prevent="!busy && emit('close')" aria-labelledby="sequence-repair-title">
   <h2 id="sequence-repair-title">修复SEQ信息</h2>
   <p>只补所选列车缺少的 _SEQ 列。按原 Excel 行号从小到大，有到达或出发时刻的行依次填入 1、2、3…，空白行跳过；SEQ 连续。</p>
-  <p class="category-context">已有 SEQ 列及编号保持不变。若同时缺少 _G，先修复 SEQ，再修复股道。确认后自动重新预检，仍需核对并确认导入。</p>
+  <p class="item-context">已有 SEQ 列及编号保持不变。若同时缺少 _G，先修复 SEQ，再修复股道。确认后自动重新预检，仍需核对并确认导入。</p>
   <p v-if="busy" role="status">正在处理…</p><p v-if="error" class="error" role="alert">{{ error }}</p>
   <fieldset :disabled="busy"><div class="repair-tools"><button :disabled="!eligible.length" @click="selected = eligible.map(train => train.id)">全选缺列列车</button><button @click="selected = []">清空选择</button><span>已选 {{ selected.length }} 列车</span></div>
     <div class="table-wrap repair-matrix"><table aria-label="SEQ修复列车选择"><thead><tr><th>列车</th><th>表单</th><th>有时刻的访问</th><th>处理</th></tr></thead><tbody><tr v-for="train in trains" :key="train.id"><th><label class="confirmation"><input v-model="selected" type="checkbox" :value="train.id" :disabled="!train.missing_seq || !train.visits" :aria-label="`修复SEQ ${train.sheet} ${train.train_course_id}`" />{{ train.train_course_id }}</label></th><td>{{ train.sheet }}</td><td>{{ train.visits }} 条<span v-if="train.first_row"> · 源行 {{ train.first_row }}—{{ train.last_row }}</span></td><td>{{ !train.missing_seq ? '已有SEQ，保留' : !train.visits ? '没有到发时刻，不能生成' : `补列，生成1—${train.visits}` }}</td></tr></tbody></table></div>

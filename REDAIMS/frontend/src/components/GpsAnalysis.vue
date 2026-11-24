@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language, translate } from '../stores/language'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { channels, type GpsData, type SampleRange } from '../api/gps'
 import { drawMap, drawSeries, fitTrack, followPosition, marker, plotLeft, plotRight, plotRow, projectTrack, screen, timeWindow, zoomTimeWindow } from '../gpsPlots'
@@ -34,7 +35,7 @@ const hasDeleted = computed(() => clips.value.some(clip => clip.deleted))
 const track = computed(() => projectTrack(props.data.points))
 const position = ref(fitTrack(track.value, width, mapHeight))
 const duration = computed(() => props.data.summary.duration)
-const timeUnit = computed(() => props.data.summary.sample_index ? '点序' : 's')
+const timeUnit = computed(() => props.data.summary.sample_index ? translate('点序') : 's')
 const range = ref<[number, number]>([0, duration.value])
 const seriesDragging = ref(false)
 let seriesGesture: { pointer: number; x: number; start: number; span: number; plotWidth: number } | undefined
@@ -126,6 +127,8 @@ function schedule() {
 function invalidateMap() { mapDirty = true; schedule() }
 watch([position, () => props.tiles, () => props.attribution], invalidateMap, { flush: 'post' })
 watch([active, range], () => { seriesDirty = true; schedule() }, { flush: 'post' })
+watch(timeUnit, () => { seriesDirty = true; schedule() })
+watch(language, () => { seriesDirty = true; invalidateMap() })
 watch(time, schedule, { flush: 'post' })
 watch(clips, schedule)
 watch([index, follow], followCurrent, { flush: 'post' })
@@ -304,7 +307,7 @@ function exportPlot(kind: 'map' | 'series') {
   try {
     canvas?.toBlob(image => {
       if (!mounted) return
-      if (!image) { exportError.value = '无法生成 PNG'; return }
+      if (!image) { exportError.value = translate('无法生成 PNG'); return }
       emit('save', kind, image, settings)
     }, 'image/png')
   } catch (reason) { exportError.value = String(reason) }
@@ -318,69 +321,69 @@ function display(value: number | null, digits = 2) {
 <template>
   <div class="gps-analysis">
     <div class="playback">
-      <button type="button" :disabled="!duration" @click="toggle">{{ playing ? '暂停' : '播放' }}</button>
-      <input aria-label="播放进度" type="range" min="0" :max="duration" step="any" :value="time"
+      <button type="button" :disabled="!duration" @click="toggle">{{ playing ? translate('暂停') : translate('播放') }}</button>
+      <input :aria-label="translate('播放进度')" type="range" min="0" :max="duration" step="any" :value="time"
         :disabled="!duration" @input="seek(Number(($event.target as HTMLInputElement).value))" />
-      <label>倍速 <select v-model.number="multiplier"><option v-for="rate in [.5, 1, 2, 4, 8]" :key="rate" :value="rate">{{ rate }}×</option></select></label>
+      <label>{{ translate('倍速') }} <select v-model.number="multiplier"><option v-for="rate in [.5, 1, 2, 4, 8]" :key="rate" :value="rate">{{ rate }}×</option></select></label>
       <span>{{ time.toFixed(1) }} / {{ duration.toFixed(1) }} {{ timeUnit }} · {{ current[9].toFixed(1) }} m</span>
-      <span v-if="current[1] === null">当前采样点缺少坐标</span>
+      <span v-if="current[1] === null">{{ translate('当前采样点缺少坐标') }}</span>
     </div>
     <section>
-      <div class="plot-header"><h3>地图轨迹</h3>
-        <button type="button" aria-label="放大地图" @click="zoomMap(1)">＋</button>
-        <button type="button" aria-label="缩小地图" @click="zoomMap(-1)">−</button>
-        <button type="button" @click="position = fitTrack(track, width, mapHeight)">全程</button>
-        <label class="follow"><input v-model="follow" type="checkbox" />跟随当前位置</label>
-        <button v-if="!readOnly" type="button" :disabled="saving" @click="exportPlot('map')">保存地图</button>
+      <div class="plot-header"><h3>{{ translate('地图轨迹') }}</h3>
+        <button type="button" :aria-label="translate('放大地图')" @click="zoomMap(1)">＋</button>
+        <button type="button" :aria-label="translate('缩小地图')" @click="zoomMap(-1)">−</button>
+        <button type="button" @click="position = fitTrack(track, width, mapHeight)">{{ translate('全程') }}</button>
+        <label class="follow"><input v-model="follow" type="checkbox" />{{ translate('跟随当前位置') }}</label>
+        <button v-if="!readOnly" type="button" :disabled="saving" @click="exportPlot('map')">{{ translate('保存地图') }}</button>
       </div>
-      <canvas ref="mapCanvas" class="track-map" :width="width" :height="mapHeight" aria-label="GPS 地图轨迹"
+      <canvas ref="mapCanvas" class="track-map" :width="width" :height="mapHeight" :aria-label="translate('GPS 地图轨迹')"
         @pointerdown="beginDrag" @pointermove="moveMap" @pointerup="endDrag" @pointercancel="drag = null"
         @wheel.prevent="zoomMap($event.deltaY < 0 ? 1 : -1)" />
       <small v-if="available.some(channel => channel.key === 'speed')" class="legend">
-        <span />速度 0–100+ km/h{{ data.summary.estimated_speed ? '（轨迹估算）' : '' }}
+        <span />{{ translate('速度') }} 0–100+ km/h{{ data.summary.estimated_speed ? translate('（轨迹估算）') : '' }}
       </small>
     </section>
     <section>
-      <div class="plot-header"><h3>指标时序图</h3>
-        <button type="button" @click="zoomTime(.5)">缩小时间范围</button>
-        <button type="button" @click="zoomTime(2)">扩大时间范围</button>
-        <button type="button" @click="range = [0, duration]">全程</button>
-        <button v-if="!readOnly" type="button" :disabled="saving || !active.length" @click="exportPlot('series')">保存时序图</button>
+      <div class="plot-header"><h3>{{ translate('指标时序图') }}</h3>
+        <button type="button" @click="zoomTime(.5)">{{ translate('缩小时间范围') }}</button>
+        <button type="button" @click="zoomTime(2)">{{ translate('扩大时间范围') }}</button>
+        <button type="button" @click="range = [0, duration]">{{ translate('全程') }}</button>
+        <button v-if="!readOnly" type="button" :disabled="saving || !active.length" @click="exportPlot('series')">{{ translate('保存时序图') }}</button>
       </div>
-      <div v-if="!readOnly" class="plot-header segment-tools" role="group" aria-label="时序图编辑">
-        <button type="button" :disabled="saving || !canSplit" @click="splitClip">在游标处分段</button>
+      <div v-if="!readOnly" class="plot-header segment-tools" role="group" :aria-label="translate('时序图编辑')">
+        <button type="button" :disabled="saving || !canSplit" @click="splitClip">{{ translate('在游标处分段') }}</button>
         <button type="button" :disabled="saving || (!selectedClip?.deleted && retained.length === 1)" @click="toggleClip">
-          {{ selectedClip?.deleted ? '恢复片段' : '删除片段' }}
+          {{ selectedClip?.deleted ? translate('恢复片段') : translate('删除片段') }}
         </button>
-        <button type="button" :disabled="saving || !undoCount" @click="undo">撤销</button>
-        <button type="button" :disabled="saving || !hasDeleted" @click="emit('saveEdits', retained)">保存修改</button>
-        <button type="button" :disabled="saving" @click="emit('exportData', retained)">导出保留片段 CSV</button>
+        <button type="button" :disabled="saving || !undoCount" @click="undo">{{ translate('撤销') }}</button>
+        <button type="button" :disabled="saving || !hasDeleted" @click="emit('saveEdits', retained)">{{ translate('保存修改') }}</button>
+        <button type="button" :disabled="saving" @click="emit('exportData', retained)">{{ translate('导出保留片段 CSV') }}</button>
         <button type="button" :disabled="saving || !selectedClip || selectedClip.deleted"
-          @click="selectedClip && emit('saveSection', [[selectedClip.start, selectedClip.end]])">保存当前片段为 section</button>
+          @click="selectedClip && emit('saveSection', [[selectedClip.start, selectedClip.end]])">{{ translate('保存当前片段为 section') }}</button>
       </div>
       <div class="channels">
         <label v-for="channel in channels" :key="channel.key">
           <input v-model="keys" type="checkbox" :value="channel.key" :disabled="!available.includes(channel)" />
-          {{ channel.label }} {{ display(current[channel.index], channel.index < 3 ? 6 : 2) }} {{ channel.unit }}
+          {{ translate(channel.label) }} {{ display(current[channel.index], channel.index < 3 ? 6 : 2) }} {{ channel.unit }}
         </label>
       </div>
       <canvas v-show="active.length" ref="seriesCanvas" :width="width" :height="active.length * plotRow + 28"
-        class="series-chart" :class="{ dragging: seriesDragging }" aria-label="GPS 指标时序图"
+        class="series-chart" :class="{ dragging: seriesDragging }" :aria-label="translate('GPS 指标时序图')"
         @pointerdown="beginSeriesGesture" @pointermove="panSeries" @pointerup="endSeriesGesture"
         @pointercancel="endSeriesGesture" @lostpointercapture="endSeriesGesture" @wheel.prevent="wheelSeries" />
-      <small v-if="active.length">横向拖动平移 · 滚轮缩放 · 单击定位游标</small>
-      <p v-if="!active.length">选择一个指标查看时序图。</p>
+      <small v-if="active.length">{{ translate('横向拖动平移 · 滚轮缩放 · 单击定位游标') }}</small>
+      <p v-if="!active.length">{{ translate('选择一个指标查看时序图。') }}</p>
       <div v-if="!readOnly" class="segment-editor">
-        <div class="plot-header segment-list" aria-label="轨迹片段">
+        <div class="plot-header segment-list" :aria-label="translate('轨迹片段')">
           <button v-for="(clip, number) in clips" :key="clip.start" type="button"
             :aria-pressed="clipIndex === number" :class="{ deleted: clip.deleted }"
             @click="playing = false; seek(data.points[clip.start][0])">
-            {{ number + 1 }} · {{ data.points[clip.start][0].toFixed(2) }}–{{ data.points[clip.end - 1][0].toFixed(2) }} {{ timeUnit }}{{ clip.deleted ? '（已删除）' : '' }}
+            {{ number + 1 }} · {{ data.points[clip.start][0].toFixed(2) }}–{{ data.points[clip.end - 1][0].toFixed(2) }} {{ timeUnit }}{{ clip.deleted ? translate('（已删除）') : '' }}
           </button>
         </div>
       </div>
     </section>
-    <details><summary>数据散度分析</summary><p>预留 · G–G 散点图将在后续版本实现。</p></details>
+    <details><summary>{{ translate('数据散度分析') }}</summary><p>{{ translate('预留 · G–G 散点图将在后续版本实现。') }}</p></details>
     <p v-if="exportError" role="alert">{{ exportError }}</p>
   </div>
 </template>

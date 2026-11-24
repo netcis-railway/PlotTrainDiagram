@@ -719,7 +719,7 @@ class BaseImportService:
         return run
 
     def catalog_bindings(self):
-        """Resolve tree references in one snapshot without a query per category."""
+        """Resolve tree references in one snapshot without a query per item."""
         with self.database.transaction() as connection:
             nodes = {
                 row[0]: {"id": row[0], "kind": row[1], "parent_id": row[2]}

@@ -298,7 +298,7 @@ onUnmounted(() => { closed = true; generation++; observer?.disconnect() })
         </div>
       </details>
       <p class="metric-sample-count">统计范围：{{ summary.trainCount }} 列车、{{ summary.rows.length }} 个车站访问行 · 有效{{ state.event==='arrival'?'到达':'出发' }}事件 {{ summary.count }} · 无可计算时刻 {{ summary.excluded }}（含不适用） · 有效终到 {{ summary.terminalCount }} 列车（须真实终到位于统计车站范围）</p>
-      <p v-if="!data.endpoints" class="category-context">此旧快照不含完整路径端点信息，终到指标显示“—”；可明确点击重新计算读取当前数据。</p>
+      <p v-if="!data.endpoints" class="item-context">此旧快照不含完整路径端点信息，终到指标显示“—”；可明确点击重新计算读取当前数据。</p>
       <div class="metric-cards">
         <div v-for="id in state.selected" :key="id" class="metric-card" :data-metric-id="id" :class="{'metric-card-selected':explained===id}">
           <div class="metric-card-heading">

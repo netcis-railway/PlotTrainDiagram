@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from '../stores/language'
 import { computed, ref } from 'vue'
 const props = defineProps<{ modelValue: number; controls?: string; label?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [width: number] }>()
@@ -39,9 +40,9 @@ function keydown(event: KeyboardEvent) {
 </script>
 <template>
   <div ref="handle" class="catalog-splitter" :class="{ resizing }" role="separator" tabindex="0"
-    :aria-label="label ?? '调整项目分类导航栏宽度'" :aria-controls="controls ?? 'catalog-navigation'" aria-orientation="vertical"
+    :aria-label="label ?? translate('调整数据浏览导航栏宽度')" :aria-controls="controls ?? 'catalog-navigation'" aria-orientation="vertical"
     :aria-valuemin="minimum" :aria-valuemax="maximum" :aria-valuenow="Math.min(modelValue, maximum)" :aria-valuetext="`${Math.min(modelValue, maximum)} 像素`"
-    title="拖动调整宽度；方向键微调；双击恢复默认宽度"
+    :title="translate('拖动调整宽度；方向键微调；双击恢复默认宽度')"
     @pointerdown="start" @pointermove="move" @pointerup="stop" @pointercancel="stop" @lostpointercapture="drag = null"
     @keydown="keydown" @dblclick="measure(); update(280)" />
 </template>

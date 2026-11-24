@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { translate } from "../stores/language"
 import { onMounted, ref } from 'vue'
 import { api, type CatalogNode } from '../api/client'
 import type { EditorTarget } from '../editorWindow'
@@ -13,6 +14,6 @@ async function refresh() {
 onMounted(refresh)
 </script>
 <template><main class="standalone-content">
-  <p v-if="error" role="alert" class="error">{{ error }} <button @click="refresh">重试加载类别</button></p>
+  <p v-if="error" role="alert" class="error">{{ error }} <button @click="refresh">{{ translate('重试加载条目') }}</button></p>
   <TimetableEditor :key="target.kind + target.id + (target.transfer || '')" :object-type="target.kind" :object-id="target.id" :nodes="nodes" standalone :transfer="target.transfer" @changed="refresh" />
 </main></template>

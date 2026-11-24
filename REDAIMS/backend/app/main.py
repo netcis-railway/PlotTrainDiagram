@@ -43,6 +43,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.openapi_version = "3.1.0"
     application.state.database = database
 
+    @application.get("/api/v1/settings/ui", tags=["system"])
+    def ui_settings():
+        return {"language": settings.ui_language}
+
     @application.get("/api/v1/health", tags=["system"])
     def health():
         with database.transaction() as connection:

@@ -60,7 +60,7 @@ class EditorService:
             ).fetchone()
             if not row:
                 raise LookupError("普通 run 不存在；旧基本图请通过迁移入口处理")
-            path = self.base.category(c, row[1]) if row[1] else []
+            path = self.base.item(c, row[1]) if row[1] else []
             meta = {
                 "id": row[0],
                 "name": row[2],

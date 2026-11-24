@@ -375,7 +375,7 @@ def router(service, settings):
 
     def run_move_info(c, run_id, target):
         meta, doc, _, revision = editor._load(c, "run", run_id)
-        path = service.category(c, target)
+        path = service.item(c, target)
         if path[-1]["kind"] != "batch":
             raise ValueError("普通 run 只能归属批次")
         if meta["owner_category_id"] == target:

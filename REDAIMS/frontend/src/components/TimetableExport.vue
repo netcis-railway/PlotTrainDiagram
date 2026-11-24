@@ -48,7 +48,7 @@ async function exportFile() {
   } finally { busy.value = false }
 }
 </script>
-<template><dialog ref="dialog" class="category-picker export-dialog" aria-labelledby="export-title" @cancel.prevent="!busy && emit('close')">
+<template><dialog ref="dialog" class="item-picker export-dialog" aria-labelledby="export-title" @cancel.prevent="!busy && emit('close')">
   <h2 id="export-title">导出 Excel</h2>
   <p>先将已保存的数据更新到受管Excel工作副本，再导出完整工作簿。原文件中的其他线路数据表、未勾选的表单都会保留；车站和列车显示筛选不限制更新范围。</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="status" role="status">{{ status }}</p>

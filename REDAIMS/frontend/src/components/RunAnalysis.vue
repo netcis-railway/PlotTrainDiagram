@@ -164,7 +164,7 @@ async function save() {
       <AnalysisSectionNotes v-if="!experiment && shown && visited.has('log')" :run-id="runId" section="log" :target-id="savedItem?.id || target?.logId" :target-kind="target?.node ? 'node' : target?.diagram ? 'view' : target?.logId ? 'log' : undefined" :initial="sectionNotes.log" @run-updated="emit('runUpdated', $event)" @saved="sectionNodeSaved" @view-updated="sectionViewSaved" @log-updated="sectionLogSaved" />
       <div v-if="experiment" class="analysis-run-picker" role="group" aria-label="求解日志run选择">
         <label>求解日志所属run<select v-model="logRunId" aria-label="选择求解日志run"><option v-for="member in members" :key="member.id" :value="member.id" :title="member.classification_path.map(n => n.name).join(' → ')">run_{{ member.run_no }} · {{ member.name }} · {{ member.classification_path.map(n => n.name).join(' → ') }}</option></select></label>
-        <p v-if="logMember"><strong>当前显示：</strong>run_{{ logMember.run_no }} · {{ logMember.name }}<span class="analysis-run-path">完整分类路径：{{ logMember.classification_path.map(n => n.name).join(' → ') }}</span></p>
+        <p v-if="logMember"><strong>当前显示：</strong>run_{{ logMember.run_no }} · {{ logMember.name }}<span class="analysis-run-path">完整数据路径：{{ logMember.classification_path.map(n => n.name).join(' → ') }}</span></p>
       </div>
       <SolverLogAnalysis v-if="shown && visited.has('log')" :key="logRunId" ref="log" :run-id="logRunId" :initial="experiment ? undefined : initialLog" @imported="emit('logsChanged')" />
     </details>
@@ -173,7 +173,7 @@ async function save() {
       <div class="catalog-actions"><button type="button" @click="openMetrics">指标分析</button></div>
       <div v-if="experiment" class="analysis-run-picker" role="group" aria-label="延误预览run选择">
         <label>延误预览所属run<select v-model="delayRunId" aria-label="选择延误预览run"><option v-for="member in members" :key="member.id" :value="member.id" :title="member.classification_path.map(n => n.name).join(' → ')">run_{{ member.run_no }} · {{ member.name }} · {{ member.classification_path.map(n => n.name).join(' → ') }}</option></select></label>
-        <p v-if="delayMember"><strong>当前分析：</strong>run_{{ delayMember.run_no }} · {{ delayMember.name }}<span class="analysis-run-path">完整分类路径：{{ delayMember.classification_path.map(n => n.name).join(' → ') }}</span></p>
+        <p v-if="delayMember"><strong>当前分析：</strong>run_{{ delayMember.run_no }} · {{ delayMember.name }}<span class="analysis-run-path">完整数据路径：{{ delayMember.classification_path.map(n => n.name).join(' → ') }}</span></p>
       </div>
       <DelayAnalysis v-if="shown && visited.has('delay')" :key="delayRunId" ref="delay" :run-id="delayRunId" :initial="initial?.delay || undefined" />
     </details>

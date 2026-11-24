@@ -127,7 +127,7 @@ class ExperimentService:
         ).fetchall()
         for run_id, batch_id, name, number, day in rows:
             effective = self.timetables.resolve_state(state, batch_id)
-            path = self.timetables.category(c, batch_id) if batch_id else []
+            path = self.timetables.item(c, batch_id) if batch_id else []
             path = path + [{"id": run_id, "kind": "run", "name": name}]
             reason = ""
             if not effective["base_tt_id"]:
@@ -182,7 +182,7 @@ class ExperimentService:
             "notes": row[3],
             "revision": row[4],
             "member_mode": "fixed",
-            "classification_path": self.timetables.category(c, row[2]),
+            "classification_path": self.timetables.item(c, row[2]),
             "member_ids": ids,
             "member_count": len(ids),
             "members": members,
@@ -216,7 +216,7 @@ class ExperimentService:
 
     def create(self, payload):
         with self.database.transaction() as c:
-            self.timetables.category(c, payload.owner_category_id)
+            self.timetables.item(c, payload.owner_category_id)
             self._name_available(c, payload.name)
             experiment_id = str(uuid4())
             c.execute(
@@ -232,7 +232,7 @@ class ExperimentService:
             name = changes.get("name", row[1])
             owner = changes.get("owner_category_id", row[2])
             self._name_available(c, name, experiment_id)
-            self.timetables.category(c, owner)
+            self.timetables.item(c, owner)
             c.execute(
                 "UPDATE experiments SET name=?,owner_category_id=?,notes=?,revision=revision+1 "
                 "WHERE id=?",

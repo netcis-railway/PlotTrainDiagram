@@ -4,7 +4,7 @@ import importDefaults from '../../import-defaults.json'
 import type { CatalogNode } from '../api/client'
 import { baseApi, formatIssueNode, request, formatPath, type OrdinaryRun, type ValidationIssue } from '../api/baseImport'
 import { runImportApi, type RunImportJob, type RunJobSummary } from '../api/runImport'
-import CategoryPicker from './CategoryPicker.vue'
+import ItemPicker from './ItemPicker.vue'
 import TrackRepair from './TrackRepair.vue'
 import SequenceRepair from './SequenceRepair.vue'
 const repairOpen = ref(false), sequenceOpen = ref(false), repairStatus = ref('')
@@ -87,7 +87,7 @@ onMounted(loadJobs)
   <p v-if="repairStatus" role="status">{{ repairStatus }}</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <form @submit.prevent="inspect"><fieldset :disabled="busy" class="import-fields">
-    <div><strong>所属批次：</strong>{{ batchName }} <button type="button" @click="picker = true">选择所属批次</button><p class="category-context">{{ path(batch) || '请选择批次' }}</p></div>
+    <div><strong>所属批次：</strong>{{ batchName }} <button type="button" @click="picker = true">选择所属批次</button><p class="item-context">{{ path(batch) || '请选择批次' }}</p></div>
     <label>写入方式<select v-model="mode"><option value="create">新建 run</option><option value="replace">覆盖已有 run 时刻表</option></select></label>
     <label v-if="mode === 'replace'">覆盖目标<select v-model="target" required @change="chooseTarget"><option disabled value="">请选择当前批次中的 run</option><option v-for="run in targets" :key="run.id" :value="run.id">{{ run.name }} / run_{{ run.run_no }}</option></select></label>
     <div class="form-columns"><label>run 名称<input v-model="name" maxlength="200" :readonly="mode === 'replace'" required /></label><label>run 编号<input v-model="runNo" inputmode="numeric" pattern="0|[1-9][0-9]*" maxlength="10" :readonly="mode === 'replace'" :required="mode === 'replace'" placeholder="留空自动分配，从1开始" /></label></div>
@@ -97,13 +97,13 @@ onMounted(loadJobs)
     <div class="form-columns"><label>run 运行基准日<input v-model="dateBase" type="date" min="2020-01-01" max="9999-12-31" required /></label><label>run 日期解释<select v-model="dateMode"><option value="rebase">源最早日期对齐基准日，保留日偏移</option><option value="preserve">保留现代源日期</option></select></label></div>
     <button :disabled="!batch || !file || !name.trim() || (mode === 'replace' && !target)">{{ busy ? '正在处理…' : 'run 时刻表预检' }}</button>
   </fieldset></form>
-  <CategoryPicker v-if="picker" :nodes="nodes" :current="batch" batch-only @close="picker = false" @choose="batch = $event; picker = false" />
+  <ItemPicker v-if="picker" :nodes="nodes" :current="batch" batch-only @close="picker = false" @choose="batch = $event; picker = false" />
   <SequenceRepair v-if="sequenceOpen && job" :job-id="job.job_id" :filename="job.filename" @close="sequenceOpen = false" @repaired="repaired" />
   <TrackRepair v-if="repairOpen && job" :job-id="job.job_id" :filename="job.filename" @close="repairOpen = false" @repaired="repaired" />
   <div v-if="job"><button :disabled="busy" @click="sequenceOpen = true">修复SEQ信息</button> <button :disabled="busy" @click="repairOpen = true">修复股道信息</button><h3>run 预检：{{ job.filename }}</h3>
     <p>拟{{ job.report.replacement ? '覆盖' : '新建' }}：{{ job.report.options.name }} / run_{{ job.report.options.run_no }} · 基准日 {{ job.report.options.date_base }}</p>
     <p>{{ formatPath(job.report.classification_path) }}</p><p>车站 {{ job.report.summary.nodes }} · 列车 {{ job.report.summary.trains }} · 访问 {{ job.report.summary.events }}</p>
-    <div class="category-context"><p>当前有效基本图：{{ job.report.effective_base.name || '无' }} <span v-if="job.report.effective_base.baseTT_no">（{{ job.report.effective_base.baseTT_no }}）</span></p><p>{{ formatPath(job.report.effective_base.owner_path || []) }}</p><p>run 按所属批次回溯使用基本图，导入不会复制或修改基本图。</p></div>
+    <div class="item-context"><p>当前有效基本图：{{ job.report.effective_base.name || '无' }} <span v-if="job.report.effective_base.baseTT_no">（{{ job.report.effective_base.baseTT_no }}）</span></p><p>{{ formatPath(job.report.effective_base.owner_path || []) }}</p><p>run 按所属批次回溯使用基本图，导入不会复制或修改基本图。</p></div>
     <p v-if="errors" class="error">预检未通过：共 {{ errors }} 项阻断错误，请按问题位置修正后重新预检。</p>
     <div v-if="job.report.replacement" class="replacement-preview"><h3>将覆盖：{{ job.report.replacement.name }} / run_{{ job.report.replacement.run_no }}</h3><p>原 {{ job.report.replacement.summary.events }} 条访问 → 新 {{ job.report.summary.events }} 条访问。替换该 run 全部时刻表和受管源副本，包含此前已保存的编辑；保留 run 身份、名称、编号及所属批次。</p><label class="confirmation"><input v-model="replaceConfirmed" type="checkbox" :disabled="busy" />确认覆盖原 run 时刻表及已有编辑</label></div>
     <label>run 问题筛选<select v-model="severity"><option value="all">全部</option><option value="error">阻断错误</option><option value="warning">警告</option></select></label>

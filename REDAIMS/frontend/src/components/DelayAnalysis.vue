@@ -92,7 +92,7 @@ onUnmounted(() => { closed = true })
 </script>
 <template>
   <p class="muted">延误 = run到发时刻 − 绑定基本图到发时刻；正值表示晚点，负值表示早到/早发，0表示正点。无对应列车、经停或时刻显示“—”，悬停查看原因。此处分析已保存的时刻表。</p>
-  <p v-if="initial" class="category-context">按保存时的延误数据快照回看。</p>
+  <p v-if="initial" class="item-context">按保存时的延误数据快照回看。</p>
   <button v-if="!initial" :disabled="busy" @click="load">重新计算延误</button>
   <p v-if="busy" role="status">正在计算延误…</p><p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="data">

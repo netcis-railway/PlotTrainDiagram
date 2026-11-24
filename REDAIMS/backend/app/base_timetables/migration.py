@@ -90,7 +90,7 @@ class MigrationService:
             original = self.legacy._base_snapshot(c, old_id)
             doc, snapshot = self.document(c, old_id)
             state = self.service.state(c)
-            path = self.service.category(c, target)
+            path = self.service.item(c, target)
             occupied = next((b for b in state["bases"] if b[2] == target), None)
             issues = self.service.validate_scope(c, doc, target, exclude_legacy=old_id)
             for file in snapshot["source_files"]:

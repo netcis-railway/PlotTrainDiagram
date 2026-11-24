@@ -36,7 +36,7 @@ class RunImportService:
         chain, network, _ = batch_context(c, options["batch_id"])
         effective = self.base.resolve_state(self.base.state(c), options["batch_id"])
         effective["owner_path"] = (
-            self.base.category(c, effective["owner_category_id"])
+            self.base.item(c, effective["owner_category_id"])
             if effective["owner_category_id"]
             else []
         )

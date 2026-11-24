@@ -49,7 +49,7 @@ onMounted(async () => {
 onUnmounted(() => { closed = true; controller.abort(); previousFocus?.focus() })
 </script>
 <template>
-  <dialog ref="dialog" class="category-picker solver-log-dialog" aria-labelledby="solver-log-title" @cancel.prevent="close">
+  <dialog ref="dialog" class="item-picker solver-log-dialog" aria-labelledby="solver-log-title" @cancel.prevent="close">
     <h2 id="solver-log-title">导入求解日志</h2><p><strong>run：</strong>{{ runName }}</p>
     <p>选择此 run 的求解日志文件，保存后可在下方下载原始文件。目标值和求解时间会自动识别，未获取的字段可在“求解结果”中补填。</p>
     <form @submit.prevent="save">

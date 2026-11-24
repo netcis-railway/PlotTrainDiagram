@@ -238,7 +238,7 @@ onUnmounted(() => { viewClosed = true; generation++; if (styleTimer) window.clea
 </script>
 <template><component :is="embedded ? 'section' : 'dialog'" ref="dialog" :class="embedded ? 'diagram-embedded' : 'diagram-dialog'" aria-labelledby="diagram-title" @cancel.prevent="emit('close')">
   <div class="diagram-heading"><h2 id="diagram-title">运行图 · {{ data?.object.name || context?.object.name || (objectType === 'base' ? '基本图' : 'run') }}</h2><div><button v-if="!snapshotMode" :disabled="busy" @click="reload()">刷新图形数据和样式</button> <button v-if="objectType === 'run' && !experimentId" :disabled="busy || savingView || !ready" @click="managed ? emit('requestSave') : openSaveView()">保存当前视图</button> <button v-if="!embedded" @click="emit('close')">{{ snapshotMode ? '关闭视图' : '返回时刻表' }}</button></div></div>
-  <p v-if="savedView" class="category-context">保存视图：<strong>{{ savedView.name }}</strong> · {{ new Date(savedView.created_at).toLocaleString() }} · 按保存时的数据快照回看，可继续筛选、缩放及高亮。</p>
+  <p v-if="savedView" class="item-context">保存视图：<strong>{{ savedView.name }}</strong> · {{ new Date(savedView.created_at).toLocaleString() }} · 按保存时的数据快照回看，可继续筛选、缩放及高亮。</p>
   <SavedItemDialog v-if="saveViewOpen" type-label="视图" :initial-name="viewName" :initial-notes="viewNotes" :busy="savingView" :error="error" @submit="submitView" @close="saveViewOpen = false" />
   <p v-if="viewStatus" role="status">{{ viewStatus }}</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="busy" role="status">正在读取运行图…</p>

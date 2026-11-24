@@ -68,7 +68,7 @@ onUnmounted(() => { cancelled = true; saving?.abort(); previousFocus?.focus() })
   <details class="repair-help"><summary>默认选择与分配规则（奇数下行 DB，偶数上行 UB）</summary>
   <p class="muted">默认选中缺列或空股道列车；线路按途经车站的所属线路选中。车次取第一个“/”之前的编号，奇数选下行 DB，偶数选上行 UB；无法识别时请手动勾选。可同时选择多个线路；同一列车的同一线路下，UB/DB二选一，选中一个时另一个自动取消。取消线路表头勾选会清除整列全部选择（含隐藏列车）；重新勾选只会为途经该线路的列车启用线路，并恢复各车默认方向。线路名下的UB/DB可统一设置本线路所有途经列车的方向，包含搜索隐藏行；同车本线路各车站均按此方向修复。未途经线路的单元格灰显且不可选择。</p>
   <p class="muted">到发相同时或仅有一个时刻时按1秒占用。停站列车优先到发线，通过列车优先正线。已有分配默认只检查并告警；勾选冲突修复后，按本窗口列车从上到下的顺序保留第一个列车，依次尝试调整后续已选冲突列车。未选列车保持不变；容量不足时保留失败访问，其余可修复结果仍可保存。</p></details>
-  <p v-if="jobId" class="category-context">修复成功后自动重新预检，仍需确认导入。原 Excel 文件不变。</p><p v-else class="category-context">修复成功后写入当前编辑草稿，请校验并保存。</p>
+  <p v-if="jobId" class="item-context">修复成功后自动重新预检，仍需确认导入。原 Excel 文件不变。</p><p v-else class="item-context">修复成功后写入当前编辑草稿，请校验并保存。</p>
   <label class="confirmation"><input v-model="repairConflicts" type="checkbox" :disabled="busy" @change="changeConflictMode" />修复有冲突的股道分配</label><p class="muted">启用时自动选中涉及既有冲突的列车，也可手动调整；仅修改已选的后续冲突访问。取消会关闭本窗口，不应用任何结果。</p>
   <p v-if="busy" role="status">正在处理…</p><p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="context"><fieldset :disabled="busy">

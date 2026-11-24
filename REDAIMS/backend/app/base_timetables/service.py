@@ -60,8 +60,8 @@ class Delete(BaseModel):
 
 
 class TimetableService(BaseImportService):
-    def category(self, connection, category_id):
-        chain = ancestry(connection, category_id)
+    def item(self, connection, item_id):
+        chain = ancestry(connection, item_id)
         if not chain or chain[0]["kind"] == "run":
             raise ValueError("请选择现存分类，基本图不存放在 run 下")
         return list(reversed(chain))
@@ -79,10 +79,10 @@ class TimetableService(BaseImportService):
         ).fetchall()
         return {"nodes": nodes, "bases": bases, "runs": runs}
 
-    def resolve_state(self, state, category_id):
+    def resolve_state(self, state, item_id):
         nodes = {n[0]: n for n in state["nodes"]}
         local = {b[2]: b for b in state["bases"]}
-        current, seen = category_id, set()
+        current, seen = item_id, set()
         while current and current in nodes:
             if current in seen:
                 raise ValueError("分类关系存在循环")
@@ -95,23 +95,23 @@ class TimetableService(BaseImportService):
                     "owner_category_id": current,
                     "name": b[3],
                     "revision": b[4],
-                    "mode": "physical" if current == category_id else "inherited",
+                    "mode": "physical" if current == item_id else "inherited",
                 }
             current = nodes[current][2]
         return {"mode": "missing", "base_tt_id": None, "owner_category_id": None}
 
-    def resolution(self, category_id):
+    def resolution(self, item_id):
         with self.database.transaction() as c:
-            self.category(c, category_id)
+            self.item(c, item_id)
             state = self.state(c)
-            effective = self.resolve_state(state, category_id)
+            effective = self.resolve_state(state, item_id)
             effective["owner_path"] = (
-                self.category(c, effective["owner_category_id"])
+                self.item(c, effective["owner_category_id"])
                 if effective["owner_category_id"]
                 else []
             )
             return {
-                "requested_category_id": category_id,
+                "requested_category_id": item_id,
                 "effective": effective,
                 "local_base": effective if effective["mode"] == "physical" else None,
             }
@@ -122,9 +122,9 @@ class TimetableService(BaseImportService):
             ("category", [(n[0], n[0], n[3]) for n in before["nodes"]]),
             ("run", before["runs"]),
         ):
-            for object_id, category_id, name in items:
-                old = self.resolve_state(before, category_id)
-                new = self.resolve_state(after, category_id)
+            for object_id, item_id, name in items:
+                old = self.resolve_state(before, item_id)
+                new = self.resolve_state(after, item_id)
                 if old != new:
                     result.append(
                         {"kind": kind, "id": object_id, "name": name, "before": old, "after": new}
@@ -156,7 +156,7 @@ class TimetableService(BaseImportService):
             "name": row[3],
             "date_base": str(row[4]),
             "revision": row[6],
-            "classification_path": self.category(c, row[2]),
+            "classification_path": self.item(c, row[2]),
             "summary": self.summarize(doc),
             "metadata": {"issues": doc.get("issues", [])},
             "working_file": {
@@ -196,7 +196,7 @@ class TimetableService(BaseImportService):
             ]
 
     def scope_networks(self, c, owner):
-        path = self.category(c, owner)
+        path = self.item(c, owner)
         network = next((n["id"] for n in path if n["kind"] == "network"), None)
         if network:
             return [network]
@@ -291,7 +291,7 @@ class TimetableService(BaseImportService):
         ).fetchall():
             if run_id == exclude_run or batch is None:
                 continue
-            path = self.category(c, batch)
+            path = self.item(c, batch)
             network = next((n["id"] for n in path if n["kind"] == "network"), None)
             if network not in networks:
                 continue
@@ -323,7 +323,7 @@ class TimetableService(BaseImportService):
         return issues
 
     def _preview_context(self, c, owner, name):
-        self.category(c, owner)
+        self.item(c, owner)
         state = self.state(c)
         old = next((b for b in state["bases"] if b[2] == owner), None)
         changed = dict(state)
@@ -352,7 +352,7 @@ class TimetableService(BaseImportService):
         job_id = str(uuid4())
         opts = options.model_dump(mode="json") | {"name": options.name.strip()}
         with self.database.transaction() as c:
-            self.category(c, options.owner_category_id)
+            self.item(c, options.owner_category_id)
             c.execute(
                 "INSERT INTO base_tt_jobs(id,filename,digest,state,options) "
                 "VALUES (?,?,?,'uploading',?)",
@@ -607,7 +607,7 @@ class TimetableService(BaseImportService):
     def move_preview(self, base_id, target):
         with self.database.transaction() as c:
             row = self._row(c, base_id)
-            self.category(c, target)
+            self.item(c, target)
             state = self.state(c)
             after = dict(state)
             after["bases"] = [
@@ -621,8 +621,8 @@ class TimetableService(BaseImportService):
             return {
                 "preview_token": token([state, base_id, target]),
                 "target_category_id": target,
-                "source_path": self.category(c, row[2]),
-                "target_path": self.category(c, target),
+                "source_path": self.item(c, row[2]),
+                "target_path": self.item(c, target),
                 "impact": self.impact(state, after),
                 "issues": issues,
                 "occupied_base_id": occupied,
