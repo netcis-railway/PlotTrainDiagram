@@ -1,4 +1,4 @@
-# 十分格列车运行图绘制和时刻表分析工具
+# 十分格列车运行图绘制和REDAIMS时刻表分析工具
 
 <p align="center">
     <img width="110" height="110" alt="logoNew_small" src="https://github.com/user-attachments/assets/82bdd376-cead-42fc-b33c-dfcb58b2e92c" />
@@ -21,18 +21,28 @@ HTTPS链接：[https://github.com/netcis-railway/PlotTrainDiagram.git](https://g
 
 SSH链接：[git@github.com:netcis-railway/PlotTrainDiagram.git](git@github.com:netcis-railway/PlotTrainDiagram.git)
 
+### Develope log
+2026.11.23  新增了GPS data 的可视化和分段编辑等功能，支持gpx, kml, kmz 和 P-Gear csv 格式。 新增了 GPS data 选项，和调度实验数据的”分类管理“属于同一级别（第一级），是个完全独立的数据分析和可视化系统
 
 2026.10.20 代码仓库从netcis0xD/public 迁移到了组织netcis-railway下.
+
+## 1. REDAIMS
+调度数据分析和信息管理系统 (Rescheduling Experiment Data Analysis and Information Management System for Railways, REDAIMS-R)是一个基于服务器浏览器(B/S)架构的的面向铁路调度运行方案研究的数据分析和信息管理系统，管理 Excel 基本图与调度结果，逐步提供运行图绘制、人工编辑、统计对比和历史归档。
+
+源代码位于子目录REDAIMS下，详见[REDAIIMS/readme_REDAIMS.md](REDAIMS/readme_REDAIMS.md)
+
+
+## 2. 十分格列车运行图绘制
 
 参考《列车运行图编制管理规则》（中国铁道出版社 2008年）、《铁路线路设计规范》、《铁路技术管理规程》等行业管理性文件、技术标准与管理办法， 绘制十分格列车运行图的MATLAB作图工具，支持 v3→v3f 格式转换、基本图与调度图对比等功能。以及基于 Python、MATLAB的列车时刻表分析工具。 
 
 [![京沪高铁运行图示例](figures/京沪高铁运行图示例.png)
 
-## 0 dev版开发备注
+#### 0 dev版开发备注
 @王骞 v4版的作图程序，新建目录 DrawTrainDiagramV4
 横轴为一天内的时刻（秒），纵轴为沿线路排列的车站；下行列车以红色表示，上行列车以蓝色表示。
 
-## 代码功能描述
+#### 十分格运行图绘制代码功能描述
 读取V3f版Excel列车时刻表数据，绘制十分格列车运行图。
 核心程序是DrawTrainDigramFunctionV3f.m，用于读取车站及列车到发时刻、线路信息和Seq顺序信息，识别列车运行方向，计算各相邻车站间的等效间距，并绘制指定线路的运行图背景、列车运行线及车次标注。绘图入口通过本文件返回的函数句柄调用。
 

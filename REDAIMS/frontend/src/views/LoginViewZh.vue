@@ -10,7 +10,8 @@ const emit = defineEmits<{ login: [displayName: string] }>()
   <div class="login-content">
     <div class="login-brand"><span class="brand-kicker">Rescheduling Experiment Data Analysis and Information Management System </span>
     <h1>调度实验数据分析和信息管理系统</h1>
-    <p>REDAIMS</p>
+    <p class="brand-logo"><span class="brand-red"><span class="brand-init">R</span>ED</span>AIMS</p>
+    <p class="contact-line">For partnerships and research collaboration, please contact: <a href="https://www.efores.net" target="_blank" rel="noopener">www.efores.net</a></p>
     </div>
     
     <section class="login-card" aria-labelledby="login-title">

@@ -5,8 +5,6 @@ Rescheduling Experiment Data Analysis and Information Management System for Rail
 面向铁路运行方案研究，管理 Excel 基本图与调度结果，逐步提供运行图绘制、人工编辑、统计对比和历史归档。总体规则见 [总体计划](planAI/Plan_WholeSystem.md)。
 
 
-
-
 ## 界面语言和设置
 
 在项目根目录的 `config.yaml` 中添加顶层配置：
@@ -53,12 +51,16 @@ python -m pip install -e ".[dev]"
 
 两个 tmux 会话分别运行后端和前端。后端监听服务器本机的 8000，前端监听 10973 并把 /api/ 请求转发给后端。外部电脑只需要访问前端端口。
 
-以下假设你的项目在 /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS。如果实际路径不同，把命令中的路径换成包含 backend、`frontend` 和 .venv 的目录。
+以下假设你的项目在 windows的D:\mynetcis-railway\PlotTrainDiagram\REDAIMS
+目录，采用poweshell命令。 如果实际路径不同，比如阿里云的/home/conets/groupshar/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS等，把命令中的路径换成包含 `backend`、`frontend` 和 `.venv` 的目录。
 
 ### 启动后端（项目根目录，PowerShell Linux 相同）
 
+进入REDAIMS项目目录
+`cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS`
+
 ```powershell
-cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS
+# 启动后台服务
 python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -66,7 +68,21 @@ python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --
 
 config.yaml配置数据库、受管源文件、暂存和日志目录；相对路径相对于配置文件目录。默认数据库data/rail_data.duckdb。启动时创建缺少的表，不清空现有分类或自动导入样例。单机单进程使用，不支持多个服务进程同时写同一数据库。
 
-### 启动前端（需使用另一个终端）
+### 启动前端 方式A（使用第三方Web服务器，作为静态网页部署，无需保持终端）
+
+适合于已经部署了网页服务器的机器上部署，比如阿里云服务器上已有的Nginx web服务器。这样就不需要启动前端进程，采用离线编译，生成页面，拷贝到Nginx的目录下，自动就运行了。
+
+``bash
+cd /home/conets/groupshare/netcis-railway_AliBJ/PlotTrainDiagram
+
+PATH=/opt/node22/bin:$PATH npm run build
+sudo cp -a dist/. /var/www/redaims/
+```
+
+详见后文“在Aliyun等云平台部署”。
+
+
+### 启动前端 方式B（使用Vite进程提供web服务，需使用另一个终端，且终端不能关闭）
 
 必须在frontend目录下启动才能工作
 
@@ -118,7 +134,7 @@ cd D:\mynetcis-railway\PlotTrainDiagram\REDAIMS\frontend
 
 首次打开显示登录页，无需密码，点击登录进入。同页签刷新保留会话；退出返回登录页并清除会话，不删除后端数据。主题保存在本机浏览器。
 
-### 在Aliyun等云平台部署
+## 在Aliyun等云平台部署
 需要通过设置安全组等，设置允许公网访问前端端口（10973），并在浏览器中访问公网IP:10973。后端不需要公网访问，前端会转发/api请求到后端。
 
 配置已完成并上线：
@@ -137,7 +153,7 @@ WordPress HTTP/HTTPS 均正常返回 200
 Vite 的 10973 已停止
 密码文件权限为 root:www 的 0640
 
-浏览器使用账号 REDAIMS 和刚创建的密码登录。该入口目前使用 IP 自签证书，浏览器会提示证书风险，正式域名证书配置后可解决。
+浏览器使用账号 REDAIMS 和刚创建的密码Red****2*26登录。该入口目前使用 IP 自签证书，浏览器会提示证书风险，正式域名证书配置后可解决。
 
 请在阿里云安全组中撤销外网 TCP 10973 入方向规则，保留 SSH 22 规则及其他现有规则。配置文件位于 redaims.conf。
 
@@ -150,7 +166,7 @@ tmux has-session -t REDAIMS-backend 2>/dev/null \
   && tmux kill-session -t REDAIMS-backend
 
 tmux new-session -d -s REDAIMS-backend \
-  'cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/backend &&
+  'cd /home/conets/groupshare/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/backend &&
    source ../.venv/bin/activate &&
    uvicorn app.main:app --host 127.0.0.1 --port 8000'
 ```
@@ -167,7 +183,8 @@ tmux attach -t REDAIMS-backend
 REDAIMS 不再需要 Vite。修改前端源码后重新构建：
 
 ```bash
-cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend
+cd /home/conets/groupshare/netcis-railway_AliBJ/PlotTrainDiagram
+
 PATH=/opt/node22/bin:$PATH npm run build
 sudo cp -a dist/. /var/www/redaims/
 ```
@@ -191,7 +208,7 @@ ss -ltnp | grep -E ':(80|443|10973|8000)\b'
 是的，修改前端 Vue 后，通常流程是：
 
 ```bash
-cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend
+cd /home/conets/groupshare/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend
 PATH=/opt/node22/bin:$PATH npm run build
 cp -a dist/. /var/www/redaims/
 nginx -t
@@ -212,7 +229,7 @@ nginx -t
 一种更省事的部署命令：
 
 ```bash
-cd /root/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend &&
+cd /home/conets/groupshare/netcis-railway_AliBJ/PlotTrainDiagram/REDAIMS/frontend &&
 PATH=/opt/node22/bin:$PATH npm run build &&
 rm -rf /var/www/redaims/* &&
 cp -a dist/. /var/www/redaims/
