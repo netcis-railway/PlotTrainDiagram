@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
-:root { color-scheme: light; --page: #f2f5f9; --surface: #fff; --text: #24364b; --muted: #66788c; --border: #dce4ed; --primary: #1672c4; --soft: #edf5fc; --field: #fff; --danger-bg: #fff0ef; --danger: #b12824; --sidebar: #545c64; --header: #1a5490; --selected: #ffd04b; --shadow: 0 8px 30px #14385612; }
-:root[data-theme="dark"] { color-scheme: dark; --page: #0f1724; --surface: #1b2636; --text: #e5eaf3; --muted: #abb9ca; --border: #354458; --primary: #318ae0; --soft: #223b53; --field: #142030; --danger-bg: #482326; --danger: #ffb8b4; --sidebar: #182331; --header: #1f2937; --selected: #ffd04b; --shadow: 0 8px 30px #0003; }
+:root { color-scheme: light; --page: #f2f5f9; --surface: #fff; --text: #24364b; --muted: #66788c; --border: #dce4ed; --primary: #1672c4; --soft: #edf5fc; --field: #fff; --danger-bg: #fff0ef; --danger: #b12824; --sidebar: #545c64; --header: #1a5490; --selected: #ffd04b; --shadow: 0 8px 30px #14385612; --landing-muted: #1a1a1a; }
+:root[data-theme="dark"] { color-scheme: dark; --page: #0f1724; --surface: #1b2636; --text: #e5eaf3; --muted: #abb9ca; --border: #354458; --primary: #318ae0; --soft: #223b53; --field: #142030; --danger-bg: #482326; --danger: #ffb8b4; --sidebar: #182331; --header: #1f2937; --selected: #ffd04b; --shadow: 0 8px 30px #0003; --landing-muted: var(--muted); }
 html, body, #app { margin: 0; min-height: 100%; width: 100%; }
 body { background: var(--page); color: var(--text); font-family: "Microsoft YaHei", system-ui, sans-serif; font-size: 14px; }
 h1, h2, h3 { line-height: 1.5; } h2 { font-size: 19px; margin: 0 0 12px; } h3 { font-size: 16px; }
@@ -56,13 +56,13 @@ button.danger { background: #a52c29; } label.confirmation { display: flex; align
 :root[data-theme="dark"] .brand-kicker { color: #c1dfff; }
 .login-brand h1 { margin: 14px 0 8px; font-size: clamp(23px, 3.2vw, 38px); } .login-brand > p.brand-logo { color: var(--primary); font-size: clamp(28px, 3vw, 36px); font-weight: 600; line-height: 1.3; letter-spacing: 7px; margin: 0; }
 .brand-red { color: #c92a5a; } .brand-init { font-weight: 800; }
-.contact-line { margin: 14px 0 0; font-size: .9rem; color: var(--muted); } .contact-line a { color: var(--primary); text-decoration: none; } .contact-line a:hover { text-decoration: underline; }
+.contact-line { margin: 14px 0 0; font-size: .9rem; color: var(--landing-muted); } .contact-line a { color: var(--primary); text-decoration: none; } .contact-line a:hover { text-decoration: underline; }
 .login-card { width: 100%; max-width: 410px; border: 1px solid #007bff50; border-radius: 12px; padding: 32px 36px; background: var(--surface); box-shadow: 0 12px 48px #0056b31a; text-align: center; }
 :root[data-theme="dark"] .login-card { background: #141b27dd; backdrop-filter: blur(10px); box-shadow: 0 12px 48px #0005; }
-.login-card form { text-align: left; margin-top: 24px; } .login-card h2 { margin-bottom: 4px; font-size: 25px; } .login-card > p { margin: 4px 0; }
+.login-card form { text-align: left; margin-top: 24px; } .login-card h2 { margin-bottom: 4px; font-size: 25px; } .login-card > p { margin: 4px 0; } .login-card .muted { color: var(--landing-muted); }
 .login-emblem { display: block; width: 128px; height: 128px; margin: 0 auto 18px; object-fit: contain; }
-.login-hint { color: var(--muted); font-size: 12px; margin: 0; } .login-button { width: 100%; min-height: 46px; background: linear-gradient(135deg, #007bff, #0056b3); }
-.login-footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
+.login-hint { color: var(--landing-muted); font-size: 12px; margin: 0; } .login-button { width: 100%; min-height: 46px; background: linear-gradient(135deg, #007bff, #0056b3); }
+.login-footer { margin-top: 32px; font-size: 12px; color: var(--landing-muted); }
 @media (prefers-reduced-motion: reduce) { .floating-dot { animation: none; } }
 @media (max-width: 1050px) { .app-shell { grid-template-columns: 180px minmax(0, 1fr); } .header-right { gap: 8px; } .user-name { display: none; } }
 @media (max-width: 760px) { .app-shell, .app-shell.collapsed { grid-template-columns: 68px minmax(0, 1fr); } .sidebar-brand > span:not(.brand-mark), .app-sidebar nav button > span:not(.nav-icon), .sidebar-footer { display: none; } .sidebar-brand { padding-left: 16px; } .workspace { grid-template-columns: minmax(0, 1fr); } .app-content { padding: 12px; } .app-header { padding: 10px; flex-wrap: wrap; } .header-left, .header-right { gap: 8px; } .breadcrumb { font-size: 12px; } article { padding: 16px; } .login-card { padding: 28px 24px; } }

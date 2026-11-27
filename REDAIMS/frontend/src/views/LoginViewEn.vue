@@ -35,9 +35,9 @@ const emit = defineEmits<{ login: [displayName: string] }>()
 .login-page-english { width: 100%; display: grid; grid-template-columns: minmax(0, 32rem) minmax(0, 28rem); justify-content: center; gap: clamp(2rem, 6vw, 6rem); }
 .english-brand { align-self: center; text-align: center; }
 .english-brand h1 { margin: .5rem 0; color: var(--primary); font-size: clamp(2.5rem, 7vw, 5rem); line-height: 1; }
-.english-brand p { max-width: 33ch; margin-inline: auto; font-size: 1.2rem; color: var(--muted); }
+.english-brand p { max-width: 33ch; margin-inline: auto; font-size: 1.2rem; color: var(--landing-muted); }
 .english-brand img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
-.english-brand .contact-line { max-width: none; margin: 1rem auto 0; font-size: .9rem; color: var(--muted); }
+.english-brand .contact-line { max-width: none; margin: 1rem auto 0; font-size: .9rem; color: var(--landing-muted); }
 .english-brand .contact-line a { color: var(--primary); text-decoration: none; }
 .english-brand .contact-line a:hover { text-decoration: underline; }
 .login-page-english .login-card { width: 100%; margin: 0; text-align: left; }
