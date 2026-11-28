@@ -1,4 +1,5 @@
-import { channels, type Point } from './api/gps'
+import { channels, type Point, type Summary } from './api/gps'
+import { measurementUtc, measurementValue } from './gpsMeasurements'
 
 import { translate } from './stores/language'
 
@@ -136,6 +137,7 @@ export function drawMap(
 export const plotLeft = 102
 export const plotRight = 20
 export const plotRow = 115
+export const plotTop = 44
 
 export function timeWindow(start: number, span: number, duration: number): [number, number] {
   const left = Math.max(0, Math.min(duration - span, start))
@@ -172,7 +174,7 @@ export function drawSeries(
       low = Math.min(low, value)
       high = Math.max(high, value)
     }
-    const top = row * plotRow + 12
+    const top = plotTop + row * plotRow + 12
     const bottom = top + plotRow - 26
     ctx.fillStyle = channel.color
     ctx.fillText(`${translate(channel.label)} ${channel.unit}`, 10, top + 13)
@@ -212,4 +214,62 @@ export function drawSeries(
     ctx.fillText(`${timeValue.toFixed(1)} ${timeUnit}`, x(timeValue), height - 8)
   }
   ctx.textAlign = 'left'
+}
+
+export function drawSeriesTimeOverlay(
+  canvas: HTMLCanvasElement, time: number, range: [number, number], summary: Summary,
+  marks: readonly (number | null)[], unit = 's',
+) {
+  const ctx = canvas.getContext('2d')
+  const size = canvas.width - plotLeft - plotRight
+  if (!ctx || size <= 0) return
+  const [start, end] = range
+  const xAt = (value: number) => plotLeft + (value - start) / Math.max(end - start, .000001) * size
+  const bottom = canvas.height - 26
+  const visible = (value: number | null): value is number => value !== null
+    && Number.isFinite(value) && value >= start && value <= end
+  const groups = new Map<number, string[]>()
+  marks.forEach((value, index) => {
+    if (visible(value)) groups.set(value, [...(groups.get(value) || []), `T${index + 1}`])
+  })
+  ctx.save()
+  for (const [value, labels] of groups) {
+    const x = xAt(value)
+    ctx.strokeStyle = labels.includes('T1') ? '#fbbf24' : '#38bdf8'
+    ctx.lineWidth = 1
+    ctx.setLineDash([5, 4])
+    ctx.beginPath(); ctx.moveTo(x, plotTop); ctx.lineTo(x, bottom); ctx.stroke()
+  }
+  ctx.setLineDash([])
+  if (visible(time)) {
+    const x = xAt(time)
+    ctx.strokeStyle = '#f1f5f9'
+    ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(x, plotTop); ctx.lineTo(x, bottom); ctx.stroke()
+    const utc = measurementUtc(summary, time)
+    const lines = [`${measurementValue(time)} ${unit}`, ...(utc ? [`${utc} UTC`] : [])]
+    ctx.font = '13px sans-serif'
+    const boxWidth = Math.min(size, Math.max(...lines.map(text => ctx.measureText(text).width)) + 16)
+    const left = Math.max(plotLeft, Math.min(canvas.width - plotRight - boxWidth, x - boxWidth / 2))
+    const boxHeight = lines.length * 17 + 4
+    const top = (plotTop - boxHeight) / 2
+    ctx.fillStyle = '#24364b'
+    ctx.fillRect(left, top, boxWidth, boxHeight)
+    ctx.fillStyle = '#f8fafc'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    lines.forEach((text, index) => ctx.fillText(text, left + boxWidth / 2, top + 2 + index * 17, boxWidth - 8))
+  }
+  ctx.font = '12px sans-serif'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  for (const [value, labels] of groups) {
+    const label = labels.join('/'), labelWidth = ctx.measureText(label).width + 8
+    const left = Math.max(plotLeft, Math.min(canvas.width - plotRight - labelWidth, xAt(value) - labelWidth / 2))
+    ctx.fillStyle = '#111d2a'
+    ctx.fillRect(left, bottom - 15, labelWidth, 15)
+    ctx.fillStyle = labels.includes('T1') ? '#fbbf24' : '#38bdf8'
+    ctx.fillText(label, left + 4, bottom - 14)
+  }
+  ctx.restore()
 }

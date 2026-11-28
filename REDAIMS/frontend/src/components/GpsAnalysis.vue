@@ -3,7 +3,8 @@ import { basemap, basemaps, selectBasemap } from "../stores/gpsBasemap"
 import { language, translate } from '../stores/language'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { channels, type GpsData, type SampleRange } from '../api/gps'
-import { drawMap, drawSeries, fitTrack, followPosition, marker, plotLeft, plotRight, plotRow, projectTrack, screen, timeWindow, zoomTimeWindow } from '../gpsPlots'
+import { drawMap, drawSeries, drawSeriesTimeOverlay, fitTrack, followPosition, marker, plotLeft, plotRight, plotRow, plotTop, projectTrack, screen, timeWindow, zoomTimeWindow } from '../gpsPlots'
+import { measurementUtc, measurementValue } from '../gpsMeasurements'
 
 const props = defineProps<{ data: GpsData; saving: boolean; readOnly?: boolean }>()
 const emit = defineEmits<{
@@ -23,6 +24,10 @@ const seriesBackground = document.createElement('canvas')
 seriesBackground.width = width
 const tiles = new Map<string, HTMLImageElement>()
 const time = ref(0)
+const cursorLocked = ref(false)
+const t1 = ref<number | null>(null), t2 = ref<number | null>(null)
+const timeDifference = computed(() => t1.value === null || t2.value === null ? null : t2.value - t1.value)
+const timeMarks = computed(() => [{ label: 'T1', value: t1.value }, { label: 'T2', value: t2.value }])
 const multiplier = ref(1)
 const playing = ref(false)
 const follow = ref(false)
@@ -105,20 +110,13 @@ function render() {
       if (right < plotLeft || left > width - plotRight) continue
       const visibleLeft = Math.max(plotLeft, left)
       series.fillStyle = clip.deleted ? '#e34a5a65' : clipNumber === clipIndex.value ? '#38bdf830' : '#00000000'
-      series.fillRect(visibleLeft, 0, Math.max(2, Math.min(width - plotRight, right) - visibleLeft), bottom)
+      series.fillRect(visibleLeft, plotTop, Math.max(2, Math.min(width - plotRight, right) - visibleLeft), bottom - plotTop)
       if (clipNumber && left >= plotLeft) {
         series.fillStyle = '#38bdf8'
-        series.fillRect(left, 0, 2, bottom)
+        series.fillRect(left, plotTop, 2, bottom - plotTop)
       }
     }
-    if (time.value >= start && time.value <= end) {
-      const x = xAt(time.value)
-      series.strokeStyle = '#f1f5f9'
-      series.beginPath()
-      series.moveTo(x, 0)
-      series.lineTo(x, seriesCanvas.value.height - 26)
-      series.stroke()
-    }
+    drawSeriesTimeOverlay(seriesCanvas.value, time.value, range.value, props.data.summary, [t1.value, t2.value], timeUnit.value)
   }
 }
 
@@ -132,6 +130,8 @@ watch([active, range], () => { seriesDirty = true; schedule() }, { flush: 'post'
 watch(timeUnit, () => { seriesDirty = true; schedule() })
 watch(language, () => { seriesDirty = true; invalidateMap() })
 watch(time, schedule, { flush: 'post' })
+watch([t1, t2], schedule, { flush: 'post' })
+watch(() => props.data, () => { t1.value = null; t2.value = null; cursorLocked.value = false })
 watch(clips, schedule)
 watch([index, follow], followCurrent, { flush: 'post' })
 onMounted(() => {
@@ -159,6 +159,7 @@ function toggle() {
   playing.value = !playing.value
   cancelAnimationFrame(timer)
   if (playing.value) {
+    cursorLocked.value = false
     if (time.value >= duration.value) time.value = 0
     lastTick = 0
     timer = requestAnimationFrame(tick)
@@ -167,6 +168,12 @@ function toggle() {
 
 function seek(value: number) {
   time.value = Math.max(0, Math.min(duration.value, value))
+}
+
+function captureTime(mark: string) {
+  if (!active.value.length || !Number.isFinite(time.value)) return
+  if (mark === 'T1') t1.value = time.value
+  else if (mark === 'T2') t2.value = time.value
 }
 
 function followCurrent() {
@@ -277,11 +284,26 @@ function panSeries(event: PointerEvent) {
   range.value = timeWindow(gesture.start - delta / gesture.plotWidth * gesture.span, gesture.span, duration.value)
 }
 
+function moveSeries(event: PointerEvent) {
+  if (seriesGesture) { panSeries(event); return }
+  const canvas = seriesCanvas.value
+  if (!canvas || cursorLocked.value || playing.value || event.pointerType === 'touch') return
+  const [x, y] = canvasPoint(event, canvas)
+  if (x < plotLeft || x > width - plotRight || y < plotTop || y > canvas.height - 26) return
+  const fraction = (x - plotLeft) / (width - plotLeft - plotRight)
+  seek(range.value[0] + fraction * (range.value[1] - range.value[0]))
+}
+
 function endSeriesGesture(event: PointerEvent) {
   if (event.pointerId !== seriesGesture?.pointer) return
+  if (event.type === 'pointerup') panSeries(event)
   if (!seriesDragging.value && event.type === 'pointerup') {
     const fraction = seriesFraction(event)
-    if (fraction !== undefined) seek(range.value[0] + fraction * (range.value[1] - range.value[0]))
+    if (fraction !== undefined) {
+      seek(range.value[0] + fraction * (range.value[1] - range.value[0]))
+      cursorLocked.value = !cursorLocked.value
+      if (cursorLocked.value) { playing.value = false; cancelAnimationFrame(timer) }
+    }
   }
   seriesGesture = undefined
   seriesDragging.value = false
@@ -304,6 +326,7 @@ function exportPlot(kind: 'map' | 'series') {
   const canvas = kind === 'map' ? mapCanvas.value : seriesCanvas.value
   const settings = {
     time: time.value, range: range.value, channels: active.value.map(channel => channel.key),
+    ...(kind === 'series' ? { time_markers: { T1: t1.value, T2: t2.value, difference: timeDifference.value } } : {}),
     ...(kind === 'map' ? { position: position.value, basemap: basemap.value.id } : {}),
   }
   try {
@@ -374,11 +397,21 @@ function display(value: number | null, digits = 2) {
           {{ translate(channel.label) }} {{ display(current[channel.index], channel.index < 3 ? 6 : 2) }} {{ channel.unit }}
         </label>
       </div>
-      <canvas v-show="active.length" ref="seriesCanvas" :width="width" :height="active.length * plotRow + 28"
+      <div class="time-measurements" role="group" :aria-label="translate('时间测量工具栏')">
+        <div v-for="mark in timeMarks" :key="mark.label" class="time-mark" :class="mark.label.toLowerCase()">
+          <strong>{{ mark.label }}</strong>
+          <label>{{ timeUnit }}<input readonly :value="measurementValue(mark.value)" :aria-label="translate('{mark} 时间值（{unit}）', { mark: mark.label, unit: timeUnit })" /></label>
+          <label>UTC<input class="utc-time" readonly :value="measurementUtc(data.summary, mark.value) || '—'" :aria-label="`${mark.label} UTC`" :title="measurementUtc(data.summary, 0) ? 'UTC' : translate('数据没有绝对时间，无法换算 UTC。')" /></label>
+          <button type="button" :disabled="!active.length" :aria-label="translate('将当前游标时间设为 {mark}', { mark: mark.label })" @click="captureTime(mark.label)">{{ translate('选择') }}</button>
+        </div>
+        <label class="time-difference"><strong>T2 − T1 =</strong><input readonly :value="measurementValue(timeDifference)" :aria-label="translate('T2−T1 时间差（{unit}）', { unit: timeUnit })" /><span>{{ timeUnit }}</span></label>
+        <span class="cursor-lock-status" role="status">{{ translate(cursorLocked ? '时间线已锁定，再次单击曲线图解锁' : '时间线跟随鼠标，单击曲线图锁定') }}</span>
+      </div>
+      <canvas v-show="active.length" ref="seriesCanvas" :width="width" :height="plotTop + active.length * plotRow + 28"
         class="series-chart" :class="{ dragging: seriesDragging }" :aria-label="translate('GPS 指标时序图')"
-        @pointerdown="beginSeriesGesture" @pointermove="panSeries" @pointerup="endSeriesGesture"
+        @pointerdown="beginSeriesGesture" @pointermove="moveSeries" @pointerup="endSeriesGesture"
         @pointercancel="endSeriesGesture" @lostpointercapture="endSeriesGesture" @wheel.prevent="wheelSeries" />
-      <small v-if="active.length">{{ translate('横向拖动平移 · 滚轮缩放 · 单击定位游标') }}</small>
+      <small v-if="active.length">{{ translate('单击锁定／解锁时间线 · 按住左键拖动平移 · 滚轮缩放') }}</small>
       <p v-if="!active.length">{{ translate('选择一个指标查看时序图。') }}</p>
       <div v-if="!readOnly" class="segment-editor">
         <div class="plot-header segment-list" :aria-label="translate('轨迹片段')">
@@ -413,6 +446,15 @@ canvas { display: block; width: 100%; margin-top: .5rem; border-radius: 6px; cur
 .series-chart { cursor: grab; touch-action: pan-y }
 .series-chart.dragging { cursor: grabbing }
 .channels { margin-top: .55rem }
+.time-measurements { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: center; margin-top: .65rem; padding: .65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--soft); font-size: .85rem; }
+.time-mark { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.time-mark > strong { border-left: 3px solid #fbbf24; padding-left: .35rem; }
+.time-mark.t2 > strong { border-color: #38bdf8; }
+.time-mark label, .time-difference { display: flex; align-items: center; gap: .3rem; margin: 0; }
+.time-measurements input { width: 7.5rem; padding: .35rem .4rem; margin: 0; font-variant-numeric: tabular-nums; }
+.time-measurements .utc-time { width: 14.5rem; }
+.time-measurements button { padding: .4rem .65rem; }
+.time-difference { flex-wrap: wrap; }
 .channels label, .legend { padding: .25rem .4rem; font-size: .85rem }
 .legend { display: flex; gap: .5rem; align-items: center }
 .legend span { width: 70px; height: 5px; background: linear-gradient(90deg, red, yellow, green); border-radius: 5px }
