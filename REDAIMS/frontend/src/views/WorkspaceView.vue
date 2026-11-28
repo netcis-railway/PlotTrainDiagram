@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { translate } from '../stores/language'
+import { baseTimetableTitle, translate } from '../stores/language'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import RunAnalysis from '../components/RunAnalysis.vue'
 import ExperimentManager from '../components/ExperimentManager.vue'
@@ -127,7 +127,7 @@ const currentBaseId = computed(() => selectedBaseId.value || (resolution.value?.
 const treeNodes = computed<CatalogTreeNode[]>(() => {
   const items: CatalogTreeNode[] = bases.value.map(base => ({
     id: baseReferenceId(base.owner_category_id, base.id), parent_id: base.owner_category_id,
-    name: `基本图：${base.name}`, kind: 'run', notes: '',
+    name: baseTimetableTitle(base.name), kind: 'run', notes: '',
     baseReference: { scopeId: base.owner_category_id, runId: base.id, inherited: false },
   }))
   const viewItems: CatalogTreeNode[] = savedViews.value.map(view => ({
@@ -242,7 +242,7 @@ function treePath(id: string): string {
   if (view) return `${itemPath(view.runId)} → 视图：${savedViews.value.find(item => item.id === view.viewId)?.name || ''}`
   const item = treeNodes.value.find(n => n.id === id)?.baseReference
   if (!item) return itemPath(id)
-  return `${itemPath(item.scopeId)} → 基本图：${bases.value.find(b => b.id === item.runId)?.name || ''}`
+  return `${itemPath(item.scopeId)} → ${baseTimetableTitle(bases.value.find(b => b.id === item.runId)?.name || '')}`
 }
 function itemPath(id: string): string {
   const parts: string[] = []
@@ -251,12 +251,12 @@ function itemPath(id: string): string {
   if (!node) { const run = ungrouped.value.find(item => item.id === id); return run ? `未分组run：${run.name}` : '' }
   while (node && !visited.has(node.id)) {
     visited.add(node.id)
-    parts.unshift(`${labels[node.kind]}：${node.name}`)
+    parts.unshift(`${localizedLabels.value[node.kind]}${translate('：')}${node.name}`)
     node = nodes.value.find(item => item.id === node?.parent_id)
   }
   return parts.join(' → ')
 }
-const currentPath = computed(() => current.value ? itemPath(current.value.id) : '尚未选择分类')
+const currentPath = computed(() => current.value ? itemPath(current.value.id) : translate('尚未选择分类'))
 const creationParentNodes = computed(() => {
   const chain: CatalogNode[] = []
   const visited = new Set<string>()
@@ -495,9 +495,9 @@ onUnmounted(() => { workspaceClosed = true; viewGeneration++; viewListVersion++;
         </div>
         <article v-if="activeTab === 'view'" id="catalog-panel-view" role="tabpanel" aria-labelledby="catalog-tab-view" tabindex="0">
           <template v-if="current">
-            <h2>{{ translate('查看编辑：') }}{{ selectedAnalysis ? analysisLabel(selectedAnalysis.node_type) + ' ' + selectedAnalysis.name : selectedLog ? '求解日志 ' + selectedLog.filename : selectedDiagramView ? '视图 ' + selectedDiagramView.name : selectedBase ? '基本图 ' + selectedBase.name : localizedLabels[current.kind] + ' ' + current.name }}</h2>
+            <h2>{{ translate('查看编辑：') }}{{ selectedAnalysis ? analysisLabel(selectedAnalysis.node_type) + ' ' + selectedAnalysis.name : selectedLog ? '求解日志 ' + selectedLog.filename : selectedDiagramView ? '视图 ' + selectedDiagramView.name : selectedBase ? baseTimetableTitle(selectedBase.name, ' ') : localizedLabels[current.kind] + ' ' + current.name }}</h2>
             <p class="item-context"><strong>{{ translate('完整数据路径：') }}</strong>{{ selectedBase || isAnalysisChild ? treePath(selectedTreeId) : currentPath }}</p>
-            <div v-if="current.kind !== 'run' || selectedBase || isAnalysisChild" class="catalog-actions" role="group" :aria-label="translate('所选条目操作')"><strong>{{ translate('操作') }}</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ translate(action.label) }}</button></div>
+            <div v-if="current.kind !== 'run' || selectedBase || isAnalysisChild" class="catalog-actions" role="group" :aria-label="translate('所选条目操作')"><strong>{{ translate('操作') }}</strong><button v-for="action in actions" :key="action.id" type="button" :disabled="busy || action.disabled" :title="action.title ? translate(action.title) : undefined" :class="{ danger: action.danger }" @click="performAction(action.id)">{{ translate(action.label) }}</button></div>
             <form v-if="!selectedBase && !isAnalysisChild && current.kind !== 'run'" :aria-label="translate('编辑条目')" @submit.prevent="saveitem">
               <label>{{ translate('条目名称') }}<input v-model="draftName" required maxlength="200" :disabled="busy" /></label>
               <label>{{ translate('条目备注') }}<textarea v-model="draftNotes" maxlength="20000" :disabled="busy" /></label><button :disabled="busy || !draftName.trim()">{{ busy ? translate('正在保存…') : translate('保存修改') }}</button>

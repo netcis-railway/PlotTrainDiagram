@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { language, translate } from '../stores/language'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { PlotData, PlotSeries, PlotPoint, PlotSegment } from '../api/diagram'
 import { createTrackLayout, projectOnTracks, trackExtraHeight, visibleTrackStations, wheelViewport, type TrackLayout } from '../trackLayout'
-import { clipSegment, panViewport, project, spacedLabels, tickStep, timeLabel, localTime, zoomViewport, type Bounds, type Viewport } from '../diagramGeometry'
+import { clipSegment, panViewport, project, spacedLabels, tickStep, timeLabel as rawTimeLabel, localTime, zoomViewport, type Bounds, type Viewport } from '../diagramGeometry'
+function timeLabel(seconds: number, withSeconds = false) { return rawTimeLabel(seconds, withSeconds, translate('天')) }
 const props = defineProps<{ data: PlotData; series: PlotSeries[]; stationIds: string[]; selected: string[]; reverse: boolean; viewport: Viewport; busy?: boolean; initialHeight?: number }>()
 const emit = defineEmits<{ 'update:viewport': [value: Viewport]; select: [key: string, add: boolean]; reset: []; resetTime: []; resetStation: []; toggleTrack: [id: string] }>()
 const stage = ref<HTMLDivElement | null>(null), shell = ref<HTMLDivElement | null>(null), canvas = ref<HTMLCanvasElement | null>(null)
@@ -86,10 +88,10 @@ function draw() {
       const gap = activeLayout.gap, half = (band.resource.track_count + 1) / 2
       const smallFont = Math.max(6, Math.min(styles.font_size, gap * 2 - 1)), cols = Math.max(1, Math.ceil((smallFont + 1) / gap))
       const columnWidth = Math.max(20, ...band.resource.tracks.map(t => ctx.measureText(`${t.number}*`).width + 6))
-      const levels = [{ offset: -half, label: '下到/上发', main: false },
+      const levels = [{ offset: -half, label: translate('下到/上发'), main: false },
         ...band.resource.tracks.map((track, j) => ({ offset: (band.resource.track_count - 1) / 2 - j,
           label: `${track.number}${track.roles.some(role => role.endsWith('_main')) ? '*' : ''}`, main: track.roles.some(role => role.endsWith('_main')) })),
-        { offset: half, label: '下发/上到', main: false }]
+        { offset: half, label: translate('下发/上到'), main: false }]
       levels.forEach((level, j) => {
         const y = band.center + level.offset * gap
         ctx.lineWidth = level.main ? 1.3 : .6; ctx.setLineDash(level.main ? [5, 3] : [])
@@ -112,7 +114,7 @@ function draw() {
   })
   ctx.globalAlpha = 1; ctx.strokeStyle = css.getPropertyValue('--border').trim(); ctx.strokeRect(box.left, box.top, box.width, box.height)
   ctx.fillStyle = css.getPropertyValue('--muted').trim(); ctx.textAlign = 'left'; ctx.textBaseline = 'top'
-  ctx.fillText(`时间 · 基准日 ${props.data.object.date_base}（跨日以天偏移标示）`, box.left, height - 25)
+  ctx.fillText(translate('时间 · 基准日 {date}（跨日以天偏移标示）', { date: props.data.object.date_base || '' }), box.left, height - 25)
   ctx.save(); ctx.beginPath(); ctx.rect(box.left, box.top, box.width, box.height); ctx.clip()
   const allowed = new Set(props.stationIds)
   const unassigned: { x: number; y: number; hit: Hit }[] = []
@@ -306,7 +308,7 @@ function fullscreenKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !isFullscreen.value) return
   event.preventDefault(); event.stopPropagation(); void toggleFullscreen()
 }
-watch(() => [props.data, props.series, props.stationIds, props.selected, props.reverse, props.viewport], () => { hover.value = null; queue() }, { deep: false })
+watch(() => [props.data, props.series, props.stationIds, props.selected, props.reverse, props.viewport, language.value], () => { hover.value = null; queue() }, { deep: false })
 onMounted(() => { document.addEventListener('fullscreenchange', syncFullscreen); observer = new ResizeObserver(queue); if (shell.value) observer.observe(shell.value); theme = new MutationObserver(queue); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); queue() })
 onUnmounted(() => {
   disposed = true; document.removeEventListener('fullscreenchange', syncFullscreen)
@@ -315,33 +317,33 @@ onUnmounted(() => {
 })
 </script>
 <template><div ref="stage" class="diagram-stage" :class="{ 'diagram-maximized': maximized }" @keydown.capture="fullscreenKeydown">
-  <div class="diagram-floating-tools" role="toolbar" aria-label="运行图显示与自动范围">
-    <button type="button" :disabled="fullscreenBusy" :aria-pressed="isFullscreen" :aria-label="isFullscreen ? '恢复嵌入 Dock 显示' : '全屏显示'" :title="isFullscreen ? '恢复嵌入 Dock 显示' : '全屏显示'" @click="toggleFullscreen">
+  <div class="diagram-floating-tools" role="toolbar" :aria-label="translate('运行图显示与自动范围')">
+    <button type="button" :disabled="fullscreenBusy" :aria-pressed="isFullscreen" :aria-label="translate(isFullscreen ? '恢复嵌入 Dock 显示' : '全屏显示')" :title="translate(isFullscreen ? '恢复嵌入 Dock 显示' : '全屏显示')" @click="toggleFullscreen">
       <svg v-if="!isFullscreen" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /></svg>
       <svg v-else viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1" /><path d="M7 17 17 7M10 7h7v7" transform="rotate(180 12 12)" /></svg>
     </button>
-    <button type="button" :disabled="busy" aria-label="恢复自动范围" title="Home · 恢复两轴自动范围" @click="emit('reset')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7" /></svg></button>
-    <button type="button" :disabled="busy" aria-label="时间轴恢复自动范围" title="时间轴恢复自动范围（保留车站轴）" @click="emit('resetTime')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M8 8l-4 4 4 4m8-8 4 4-4 4" /></svg></button>
-    <button type="button" :disabled="busy" aria-label="车站轴恢复自动范围" title="车站轴恢复自动范围（保留时间轴）" @click="emit('resetStation')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" /></svg></button>
+    <button type="button" :disabled="busy" :aria-label="translate('恢复自动范围')" :title="translate('Home · 恢复两轴自动范围')" @click="emit('reset')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7" /></svg></button>
+    <button type="button" :disabled="busy" :aria-label="translate('时间轴恢复自动范围')" :title="translate('时间轴恢复自动范围（保留车站轴）')" @click="emit('resetTime')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M8 8l-4 4 4 4m8-8 4 4-4 4" /></svg></button>
+    <button type="button" :disabled="busy" :aria-label="translate('车站轴恢复自动范围')" :title="translate('车站轴恢复自动范围（保留时间轴）')" @click="emit('resetStation')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" /></svg></button>
   </div>
-  <div v-if="busy" class="diagram-loading" role="status">正在更新运行图…</div>
+  <div v-if="busy" class="diagram-loading" role="status">{{ translate("正在更新运行图…") }}</div>
   <div ref="shell" class="diagram-canvas-shell" :style="{ height: stageHeight }">
-  <canvas ref="canvas" tabindex="0" role="img" aria-label="列车运行图，横轴为时间，纵轴为车站" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="drag = null" @pointerleave="hover = null" @wheel.prevent="wheel" @keydown="keyboard" @dblclick="doubleClick">运行图可通过下方所选列车时刻明细查阅。</canvas>
+  <canvas ref="canvas" tabindex="0" role="img" :aria-label="translate('列车运行图，横轴为时间，纵轴为车站')" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="drag = null" @pointerleave="hover = null" @wheel.prevent="wheel" @keydown="keyboard" @dblclick="doubleClick">{{ translate("运行图可通过下方所选列车时刻明细查阅。") }}</canvas>
   <div v-if="hover && hoverEvent" class="diagram-tooltip" :style="{ left: `${hoverPosition.x}px`, top: `${hoverPosition.y}px` }">
-    <div v-if="hover.segment && ['travel','dwell'].includes(hover.segment.kind)">运行线段起点 → {{ hoverEnd?.node_name_chn }}（下列时刻属于起点）</div>
-    <strong>{{ hover.series.train_course_id }} · {{ hover.series.object_type === 'base' ? '基本图' : hover.series.object_name }}</strong>
-    <div>{{ hoverEvent.node_name_chn }} · SEQ {{ hoverEvent.visit_seq }} · 股道 {{ hoverEvent.track_code ?? '未记录' }}</div>
-    <div>到达：{{ hoverEvent.arrival ? localTime(data.object.date_base || '', hoverEvent.arrival.seconds).replace('T',' ') : '空' }}</div>
-    <div>出发：{{ hoverEvent.departure ? localTime(data.object.date_base || '', hoverEvent.departure.seconds).replace('T',' ') : '空' }}</div>
-    <div v-if="hover.point.calculated">{{ hover.point.usage_kind ? usagePointLabels[hover.point.usage_kind] : '计算点' }}： {{ timeLabel(hover.point.seconds, true) }}（用于绘图）</div>
-    <div v-if="hoverEvent.track_usage?.passing && hoverEvent.track_usage.adopted_track == null">▲ 红色三角形：股道未判定</div>
-    <div v-if="hoverEvent.track_usage?.adopted_track != null">绘图股道 {{ hoverEvent.track_usage.adopted_track }}{{ hoverEvent.track_usage.defaulted ? '（空值采用1，仅显示）' : '' }}</div>
-    <div>列车基准日 {{ hover.series.train_base_date }}</div><div>{{ hoverEvent.source.sheet }} · 源行 {{ hoverEvent.source.row }}</div>
+    <div v-if="hover.segment && ['travel','dwell'].includes(hover.segment.kind)">{{ translate("运行线段起点 →") }} {{ hoverEnd?.node_name_chn }}{{ translate("（下列时刻属于起点）") }}</div>
+    <strong>{{ hover.series.train_course_id }} · {{ hover.series.object_type === 'base' ? translate('基本图') : hover.series.object_name }}</strong>
+    <div>{{ hoverEvent.node_name_chn }} · SEQ {{ hoverEvent.visit_seq }} {{ translate("· 股道") }} {{ hoverEvent.track_code ?? translate('未记录') }}</div>
+    <div>{{ translate("到达：") }}{{ hoverEvent.arrival ? localTime(data.object.date_base || '', hoverEvent.arrival.seconds).replace('T',' ') : translate('空') }}</div>
+    <div>{{ translate("出发：") }}{{ hoverEvent.departure ? localTime(data.object.date_base || '', hoverEvent.departure.seconds).replace('T',' ') : translate('空') }}</div>
+    <div v-if="hover.point.calculated">{{ translate(hover.point.usage_kind ? usagePointLabels[hover.point.usage_kind] : '计算点') }}{{ translate('：') }} {{ timeLabel(hover.point.seconds, true) }}{{ translate("（用于绘图）") }}</div>
+    <div v-if="hoverEvent.track_usage?.passing && hoverEvent.track_usage.adopted_track == null">{{ translate("▲ 红色三角形：股道未判定") }}</div>
+    <div v-if="hoverEvent.track_usage?.adopted_track != null">{{ translate("绘图股道") }} {{ hoverEvent.track_usage.adopted_track }}{{ hoverEvent.track_usage.defaulted ? translate('（空值采用1，仅显示）') : '' }}</div>
+    <div>{{ translate("列车基准日") }} {{ hover.series.train_base_date }}</div><div>{{ hoverEvent.source.sheet }} {{ translate("· 源行") }} {{ hoverEvent.source.row }}</div>
   </div>
   </div>
-  <div v-if="!isFullscreen" class="diagram-height-handle" role="separator" tabindex="0" aria-label="调整运行图高度" aria-orientation="horizontal"
-    :aria-valuemin="minimumHeight" :aria-valuemax="maximumHeight" :aria-valuenow="chartHeight" :aria-valuetext="`绘图区基础高度 ${chartHeight} 像素`"
-    title="拖动调整运行图高度；上下方向键微调；双击恢复默认高度"
+  <div v-if="!isFullscreen" class="diagram-height-handle" role="separator" tabindex="0" :aria-label="translate('调整运行图高度')" aria-orientation="horizontal"
+    :aria-valuemin="minimumHeight" :aria-valuemax="maximumHeight" :aria-valuenow="chartHeight" :aria-valuetext="translate('绘图区基础高度 {height} 像素', { height: chartHeight })"
+    :title="translate('拖动调整运行图高度；上下方向键微调；双击恢复默认高度')"
     @pointerdown="startResize" @pointermove="moveResize" @pointerup="stopResize" @pointercancel="stopResize" @lostpointercapture="resizeDrag = null"
-    @keydown="resizeKeydown" @dblclick="setHeight(defaultHeight())"><span aria-hidden="true">拖动调整高度</span></div>
+    @keydown="resizeKeydown" @dblclick="setHeight(defaultHeight())"><span aria-hidden="true">{{ translate("拖动调整高度") }}</span></div>
 </div></template>

@@ -41,10 +41,10 @@ export function zoomViewport(view: Viewport, scale: number, ax = .5, ay = .5, di
 export function panViewport(view: Viewport, dx: number, dy: number): Viewport {
   return { x0: view.x0 + dx, x1: view.x1 + dx, y0: view.y0 + dy, y1: view.y1 + dy }
 }
-export function timeLabel(seconds: number, withSeconds = false) {
+export function timeLabel(seconds: number, withSeconds = false, dayLabel = '天') {
   const whole = Math.floor(seconds), days = Math.floor(whole / 86400), value = whole - days * 86400
   const h = String(Math.floor(value / 3600)).padStart(2, '0'), m = String(Math.floor(value % 3600 / 60)).padStart(2, '0')
-  return `${days ? `${days > 0 ? '+' : ''}${days}天 ` : ''}${h}:${m}${withSeconds ? ':' + String(value % 60).padStart(2, '0') : ''}`
+  return `${days ? `${days > 0 ? '+' : ''}${days}${dayLabel} ` : ''}${h}:${m}${withSeconds ? ':' + String(value % 60).padStart(2, '0') : ''}`
 }
 export function localTime(dateBase: string, seconds: number) {
   try {

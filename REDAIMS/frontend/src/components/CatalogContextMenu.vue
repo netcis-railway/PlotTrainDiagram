@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { translate } from '../stores/language'
 import type { CatalogAction, CatalogActionId } from '../catalogActions'
 const props = defineProps<{ actions: CatalogAction[]; name: string; x: number; y: number }>()
 const emit = defineEmits<{ action: [id: CatalogActionId]; close: [] }>()
@@ -44,10 +45,10 @@ onUnmounted(() => {
 </script>
 <template>
   <Teleport to="body">
-    <div ref="menu" class="catalog-context-menu" role="menu" tabindex="-1" :aria-label="name + ' 快捷操作'"
+    <div ref="menu" class="catalog-context-menu" role="menu" tabindex="-1" :aria-label="name + ' ' + translate('快捷操作')"
       :style="{ left: left + 'px', top: top + 'px' }" @keydown="keydown" @focusout="focusout" @contextmenu.prevent>
       <button v-for="action in actions" :key="action.id" type="button" role="menuitem" :disabled="action.disabled"
-        :class="{ 'menu-danger': action.danger }" :title="action.title" @click="emit('action', action.id)">{{ action.label }}</button>
+        :class="{ 'menu-danger': action.danger }" :title="action.title ? translate(action.title) : undefined" @click="emit('action', action.id)">{{ translate(action.label) }}</button>
     </div>
   </Teleport>
 </template>

@@ -12,8 +12,17 @@ function initialLanguage(): Language {
 export const language = ref<Language>(initialLanguage())
 export const languageMode = ref<Language | 'auto' | 'unavailable'>('unavailable')
 
-export function translate(text: string): string {
-  return language.value === 'en' ? (english.get(text) ?? text) : text
+export function translate(text: string, values?: Record<string, string | number>): string {
+  const template = language.value === 'en'
+    ? (english.get(text) ?? (text.startsWith('Error: ') && english.has(text.slice(7))
+      ? `Error: ${english.get(text.slice(7))}` : text)) : text
+  return values ? template.replace(/\{(\w+)\}/g, (token, key: string) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : token) : template
+}
+
+export function baseTimetableTitle(name: string, separator = translate('：')): string {
+  const label = translate('基本图')
+  return name === '基本图' || !name ? label : `${label}${separator}${name}`
 }
 
 function updateDocument() {

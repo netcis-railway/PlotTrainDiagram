@@ -290,6 +290,10 @@ table.diagram-train-toolbar { width: 100%; border-collapse: collapse; }
 
 /* Track direction batch controls and unavailable route cells. */
 .repair-header-directions { font-weight: normal; }
+.repair-route-review { max-height: 40vh; margin: 12px 0; }
+.repair-route-review th, .repair-route-review td { vertical-align: top; }
+.repair-route-review small { display: block; color: var(--muted); }
+.repair-route-review select { min-width: 90px; }
 .repair-line-unavailable { color: var(--muted); opacity: .55; }
 .repair-line-unavailable label, .repair-line-unavailable input:disabled { cursor: not-allowed; }
 

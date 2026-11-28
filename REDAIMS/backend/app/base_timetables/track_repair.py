@@ -1,6 +1,5 @@
 """Explicit draft-only track repair shared by imports and the timetable editor."""
 
-import re
 from collections import defaultdict
 from datetime import date
 from io import BytesIO
@@ -11,11 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.base_timetables.editing import EditRequest
 from app.base_timetables.service import token
+from app.base_timetables.track_routes import resolve_routes
 from app.ingest.base_parser import integer, parse_base
 from app.ingest.base_service import ImportConflict
 from app.ingest.inspection import inspect_workbook, train_columns
 from app.ingest.repair_source import import_source
-from app.ingest.tracks import read_direction
 
 
 class LineChoice(BaseModel):
@@ -27,7 +26,15 @@ class LineChoice(BaseModel):
 class TrainChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     train_id: str
-    lines: list[LineChoice] = Field(min_length=1, max_length=1000)
+    lines: list[LineChoice] = Field(default_factory=list, max_length=1000)
+
+
+class RouteOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event_id: str
+    line_ind: int = Field(ge=1, le=2147483647)
+    direction: Literal["UB", "DB"]
+    track_code: int | None = Field(default=None, ge=1, le=2147483647)
 
 
 class RepairRequest(BaseModel):
@@ -35,18 +42,22 @@ class RepairRequest(BaseModel):
     repair_token: str
     repair_conflicts: bool = False
     selections: list[TrainChoice] = Field(min_length=1, max_length=10000)
+    route_overrides: list[RouteOverride] = Field(default_factory=list, max_length=100000)
+    routes_confirmed: bool = False
+    preview_only: bool = False
 
 
 class EditorRepairRequest(EditRequest):
     repair_token: str
     repair_conflicts: bool = False
     selections: list[TrainChoice] = Field(min_length=1, max_length=10000)
+    route_overrides: list[RouteOverride] = Field(default_factory=list, max_length=100000)
+    routes_confirmed: bool = False
+    preview_only: bool = False
 
 
 def default_direction(course):
-    first = course.split("/", 1)[0]
-    match = re.search(r"(\d+)$", first)
-    return ("DB" if int(match[1]) % 2 else "UB") if match else None
+    return "UB"
 
 
 def repair_context(doc, infrastructure, missing=()):
@@ -161,42 +172,14 @@ def conflict_context(doc):
     return counts, warnings
 
 
-def repair_candidates(doc, infrastructure, event, selected, warnings):
-    preferred, fallback, unknown = set(), set(), False
-    passing = bool(
-        event.get("arrival")
-        and event.get("departure")
-        and event["arrival"]["seconds"] == event["departure"]["seconds"]
-    )
-    for choice in selected.lines:
-        for member in infrastructure.get("members", []):
-            if (
-                member["node_name"] != event["node_name"]
-                or int(member["line_ind"]) != choice.line_ind
-            ):
-                continue
-            try:
-                tracks = read_direction(member, choice.directions[0])
-            except ValueError:
-                unknown = True
-                continue
-            stops = set(tracks.stop_tracks)
-            main = {tracks.main_track} if tracks.main_track is not None else set()
-            preferred.update(main if passing else stops)
-            fallback.update(stops if passing else main)
-    candidates = sorted(preferred) + sorted(fallback - preferred)
-    if unknown:
-        warnings.append(
-            repair_problem(
-                doc, event, "所选线路/方向的股道资料未知；仅使用已知资料，无法修复时保留原值"
-            )
-        )
-    elif not candidates:
-        warnings.append(repair_problem(doc, event, "所选线路/方向在本站没有可用股道，保留原值"))
-    return candidates
-
-
-def allocate(doc, infrastructure, selections, repair_conflicts=False):
+def allocate(
+    doc,
+    infrastructure,
+    selections,
+    repair_conflicts=False,
+    route_overrides=(),
+    routes_confirmed=False,
+):
     """Fill missing tracks; optionally move later conflicting existing visits in window order."""
     trains = {t["id"]: t for t in doc["trains"]}
     choices = {}
@@ -210,7 +193,17 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
         choices[choice.train_id] = choice
     stations = {e["node_name"] for e in doc["events"] if e["train_id"] in choices}
     records, warnings = existing_occupations(doc, stations)
-    issues, assignments = [], {}
+    candidates_by_event, pinned, reviews, restored, route_warnings, issues = resolve_routes(
+        doc,
+        infrastructure,
+        choices,
+        route_overrides,
+        repair_problem,
+    )
+    warnings.extend(route_warnings)
+    assignments = {}
+    manual_events = {override.event_id for override in route_overrides}
+    recorded_events = {record["event"]["id"] for record in records}
     kept = defaultdict(list)
     # Protect original occupations, including later and unselected visits.
     reserved = defaultdict(list)
@@ -219,13 +212,15 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
     for record in records:
         event = record["event"]
         selected = choices.get(event["train_id"])
-        candidates = (
-            repair_candidates(doc, infrastructure, event, selected, warnings) if selected else []
-        )
+        candidates = candidates_by_event.get(event["id"], [])
         key = (event["node_name"], record["track"])
         conflicts = [r for r in kept[key] if overlaps(record["span"], r["span"])]
         messages = [conflict_message(record, other) for other in conflicts]
-        if conflicts and repair_conflicts and selected:
+        manual_track = pinned.get(event["id"])
+        manual_reallocation = event["id"] in manual_events and (
+            manual_track is not None or record["track"] not in candidates
+        )
+        if selected and ((conflicts and repair_conflicts) or manual_reallocation):
             free = [
                 track
                 for track in candidates
@@ -237,9 +232,18 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
             if free:
                 reserved[key].remove(record)
                 record["track"] = free[0]
-                assignments[event["id"]] = free[0]
+                if free[0] != event["track_code"]:
+                    assignments[event["id"]] = free[0]
                 reserved[(event["node_name"], free[0])].append(record)
                 messages = [message + f"；已改分配到股道{free[0]}" for message in messages]
+            elif manual_reallocation:
+                issues.append(
+                    repair_problem(
+                        doc,
+                        event,
+                        "人工选择的线路/方向没有可用且不冲突的股道，请修改后重试",
+                    )
+                )
             elif candidates:
                 warnings.append(
                     repair_problem(doc, event, "股道容量不足，无法修复已有冲突，保留原股道")
@@ -249,7 +253,10 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
         kept[(event["node_name"], record["track"])].append(record)
     jobs = defaultdict(list)
     for event in ordered_events(doc):
-        if event["node_name"] not in stations or not missing_track(event):
+        manual_unrecorded = event["id"] in manual_events and event["id"] not in recorded_events
+        if event["node_name"] not in stations or (
+            not missing_track(event) and not manual_unrecorded
+        ):
             continue
         selected = choices.get(event["train_id"])
         if not selected:
@@ -260,7 +267,7 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
         except ValueError as error:
             issues.append(repair_problem(doc, event, str(error)))
             continue
-        candidates = repair_candidates(doc, infrastructure, event, selected, warnings)
+        candidates = candidates_by_event.get(event["id"], [])
         if candidates:
             allowed = [
                 track
@@ -319,15 +326,26 @@ def allocate(doc, infrastructure, selections, repair_conflicts=False):
                     continue
                 message = "股道容量不足，当前没有可用且不冲突的股道，保留原值"
             warnings.append(repair_problem(doc, event, message))
+            if event["id"] in pinned:
+                issues.append(repair_problem(doc, event, "人工选择的股道无法分配，请修改后重试"))
         assignments.update(station_assignments)
-    if issues:
-        return {"can_apply": False, "changes": [], "issues": issues, "warnings": warnings}
+    for review in reviews:
+        event_id = review["event_id"]
+        review["track_code"] = assignments.get(event_id, pinned.get(event_id, review["track_code"]))
     changes = [
         {"event_id": event["id"], "field": "track_code", "value": assignments[event["id"]]}
         for event in doc["events"]
         if event["id"] in assignments
     ]
-    return {"can_apply": True, "changes": changes, "issues": [], "warnings": warnings}
+    return {
+        "can_apply": not issues and (not reviews or routes_confirmed),
+        "changes": changes if not issues else [],
+        "issues": issues,
+        "warnings": warnings,
+        "route_reviews": reviews,
+        "restored_lines": restored,
+        "requires_confirmation": bool(reviews),
+    }
 
 
 class TrackRepairService:
@@ -364,7 +382,14 @@ class TrackRepairService:
             doc, infrastructure, stamp = self.editor_state(c, kind, object_id, request)
             if request.repair_token != stamp:
                 raise ImportConflict("修复预览已过期，请重新打开窗口")
-            return allocate(doc, infrastructure, request.selections, request.repair_conflicts)
+            return allocate(
+                doc,
+                infrastructure,
+                request.selections,
+                request.repair_conflicts,
+                request.route_overrides,
+                request.routes_confirmed,
+            )
 
     def workbook_state(self, c, job_id):
         original, options, infrastructure, stamp = import_source(c, self.base, job_id)
@@ -453,8 +478,15 @@ class TrackRepairService:
             )
             if request.repair_token != stamp:
                 raise ImportConflict("源文件或基本图上下文已变化，请重新打开修复窗口")
-            result = allocate(doc, infrastructure, request.selections, request.repair_conflicts)
-            if not result["can_apply"]:
+            result = allocate(
+                doc,
+                infrastructure,
+                request.selections,
+                request.repair_conflicts,
+                request.route_overrides,
+                request.routes_confirmed,
+            )
+            if request.preview_only or not result["can_apply"]:
                 return result, None
             # Write selected G columns only. Nonselected missing-G groups remain blocking.
             selected = {s.train_id for s in request.selections}

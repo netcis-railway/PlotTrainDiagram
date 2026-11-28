@@ -57,7 +57,7 @@ export const baseApi = {
   deleteBase: (id: string, token: string) => request(`/base-timetables/${id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmed: true, preview_token: token }) }),
 }
 export const labels: Record<string, string> = { user: '研究员', network: '路网', scenario: '场景', case: '案例', algorithm: '算法', batch: '批次', run: 'run' }
-export const formatPath = (chain: ClassificationEntry[]) => chain.map(n => `${labels[n.kind] || n.kind}：${n.name}`).join(' → ')
+export const formatPath = (chain: ClassificationEntry[], localize: (text: string) => string = text => text) => chain.map(n => `${localize(labels[n.kind] || n.kind)}${localize('：')}${n.name}`).join(' → ')
 
 export function formatIssueNode(issue: ValidationIssue) {
   const parts: string[] = []

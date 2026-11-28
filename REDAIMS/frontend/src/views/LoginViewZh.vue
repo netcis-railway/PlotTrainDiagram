@@ -8,10 +8,26 @@ const emit = defineEmits<{ login: [displayName: string] }>()
 
 <template>
   <div class="login-content">
-    <div class="login-brand"><span class="brand-kicker">Rescheduling Experiment Data Analysis and Information Management System </span>
+    <div class="login-brand"><span class="brand-kicker">
+      <span class="acronym">R</span>escheduling
+      <span class="acronym">E</span>xperiment
+      <span class="acronym">D</span>ata
+      <span class="acronym">A</span>nalysis
+      and
+      <span class="acronym">I</span>nformation
+      <span class="acronym">M</span>anagement
+      <span class="acronym">S</span>ystem
+    </span>
     <h1>调度实验数据分析和信息管理系统</h1>
     <p class="brand-logo"><span class="brand-red"><span class="brand-init">R</span>ED</span>AIMS</p>
-    <p class="contact-line">For partnerships and research collaboration, please contact: <a href="https://www.efores.net" target="_blank" rel="noopener">www.efores.net</a></p>
+    <p class="contact-title">合作洽谈与科研协作，请联系：</p>
+  <p class="contact-links">
+    <a class="contact-link" href="https://www.efores.net"
+       target="_blank" rel="noopener noreferrer">www.efores.net</a>
+    <span class="contact-divider" aria-hidden="true">|</span>
+    <a class="contact-link" href="mailto:netcis1101@outlook.com">netcis1101@outlook.com</a>
+  </p>
+
     </div>
     
     <section class="login-card" aria-labelledby="login-title">
@@ -23,10 +39,11 @@ const emit = defineEmits<{ login: [displayName: string] }>()
         <button class="login-button" :disabled="busy">{{ busy ? '正在进入…' : '登录 · 进入主界面' }}</button>
       </form>
     </section>
-    <footer class="login-footer">REDAIMS V0.1 · 高铁智能调度与协同优化实室</footer>
+    <footer class="login-footer">REDAIMS V0.2 · 高铁智能调度与协同优化实室</footer>
   </div>
 </template>
 
 <style scoped>
 .login-content { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.login-brand .acronym { font-size: calc(1em + 4pt); }
 </style>
